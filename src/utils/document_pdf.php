@@ -104,3 +104,42 @@ function document_pdf_attachment(
         'mime' => 'application/pdf',
     ];
 }
+
+/**
+ * Add one PDF per document to $zip under pdfs/, rendering one at a time and staging each
+ * on disk so memory stays bounded. A document that fails is skipped and listed instead.
+ *
+ * @param list<array{type:string,id:int,label:string}> $documents
+ * @param callable(string,int,string):string $render returns the PDF bytes
+ * @return string MANIFEST section ('' when there are no documents)
+ */
+function document_pdf_add_to_zip(ZipArchive $zip, string $tmpDir, array $documents, callable $render): string
+{
+    if (!$documents) {
+        return '';
+    }
+    $added = [];
+    $skipped = [];
+    foreach ($documents as $doc) {
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $doc['label']);
+        $name = (isset($added[$name . '.pdf']) ? $name . '_' . $doc['type'] . (int)$doc['id'] : $name) . '.pdf'; // same number twice must not overwrite
+        try {
+            $pdf = $render($doc['type'], (int)$doc['id'], $doc['label']);
+            if (!str_starts_with($pdf, '%PDF-')) {
+                throw new RuntimeException('renderer returned no PDF');
+            }
+            $path = $tmpDir . DIRECTORY_SEPARATOR . 'pdf_' . $name;
+            if (file_put_contents($path, $pdf) === false || !$zip->addFile($path, 'pdfs/' . $name)) {
+                throw new RuntimeException('could not add the PDF to the zip');
+            }
+            $added[$name] = '- pdfs/' . $name;
+        } catch (Throwable $error) {
+            $skipped[] = '- ' . $doc['label'] . ': ' . $error->getMessage();
+        }
+    }
+    $section = 'DOCUMENT PDFS (' . count($added) . ' of ' . count($documents) . "):\n" . implode("\n", $added) . "\n";
+    if ($skipped) {
+        $section .= "\nSKIPPED PDFS (not in this zip):\n" . implode("\n", $skipped) . "\n";
+    }
+    return $section . "\n";
+}
