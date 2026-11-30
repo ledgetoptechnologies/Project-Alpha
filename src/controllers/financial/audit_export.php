@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../utils/audit.php';
 require_once __DIR__ . '/../../utils/acl.php';
 require_once __DIR__ . '/../../utils/csv.php';
 require_once __DIR__ . '/../../utils/payment_accounting.php';
+require_once __DIR__ . '/../../utils/document_pdf.php';
 
 // Get form parameters
 $startDate = $_POST['start_date'] ?? date('Y-m-d', strtotime('January 1 ' . date('Y')));
@@ -285,8 +286,40 @@ try {
         $filesToZip['audit_report.csv'] = $csvFile;
     }
 
+    // Create ZIP file
+    $zipFilename = 'audit_' . str_replace('-', '', $startDate) . '-' . str_replace('-', '', $endDate) . '_' . date('Ymd_His') . '.zip';
+    $zipPath = $tmpDir . DIRECTORY_SEPARATOR . $zipFilename;
+
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath, ZipArchive::CREATE) !== true) {
+        throw new Exception('Could not create ZIP file. Ensure the ZipArchive extension is enabled.');
+    }
+
+    foreach ($filesToZip as $name => $path) {
+        $zip->addFile($path, $name);
+    }
+
+    // Document PDFs: the same documents as the CSV, rendered like the "Email PDF" attachment.
+    $pdfDocuments = [];
+    if ($includePdfs) {
+        foreach ($invoices as $inv) {
+            if (!empty($inv['id'])) {
+                $pdfDocuments[] = ['type' => 'invoice', 'id' => (int)$inv['id'], 'label' => pa_invoice_label_from_row($inv)];
+            }
+        }
+        foreach ($contracts as $contract) {
+            $prefix = match ($contract['contract_type'] ?? null) { 'long_term' => 'LTC', 'on_demand' => 'ODC', default => 'C' };
+            $pdfDocuments[] = ['type' => 'contract', 'id' => (int)$contract['id'], 'label' => $prefix . '-' . ($contract['doc_number'] ?? $contract['id'])];
+        }
+        foreach ($quotes as $quote) {
+            $prefix = match ($quote['quote_type'] ?? null) { 'long_term' => 'LQ', 'on_demand' => 'ODQ', default => 'Q' };
+            $pdfDocuments[] = ['type' => 'quote', 'id' => (int)$quote['id'], 'label' => $prefix . '-' . ($quote['doc_number'] ?? $quote['id'])];
+        }
+    }
+    $pdfManifest = document_pdf_add_to_zip($zip, $tmpDir, $pdfDocuments,
+        static fn(string $type, int $id, string $label): string => document_pdf_attachment($pdo, $appConfig, $type, $id, $label)['content']);
+
     // Generate manifest
-    $manifestFile = $tmpDir . DIRECTORY_SEPARATOR . 'MANIFEST.txt';
     $manifest = "=== FINANCIAL AUDIT REPORT ===\n\n";
     $manifest .= "Generated: " . date('Y-m-d H:i:s') . "\n";
     $manifest .= "Audit Period: {$startDate} to {$endDate}\n\n";
@@ -295,7 +328,8 @@ try {
     $manifest .= "- Include Invoices (Paid/Partial): " . ($includeInvoices ? 'Yes' : 'No') . "\n";
     $manifest .= "- Include Unpaid Invoices: " . ($includeUnpaidInvoices ? 'Yes' : 'No') . "\n";
     $manifest .= "- Include Contracts: " . ($includeContracts ? 'Yes' : 'No') . "\n";
-    $manifest .= "- Include Quotes: " . ($includeQuotes ? 'Yes' : 'No') . "\n\n";
+    $manifest .= "- Include Quotes: " . ($includeQuotes ? 'Yes' : 'No') . "\n";
+    $manifest .= "- Include Document PDFs: " . ($includePdfs ? 'Yes' : 'No') . "\n\n";
     $manifest .= "REPORT SUMMARY:\n";
     $manifest .= "- Income Rows: " . count($invoices) . "\n";
     if ($includeContracts) {
@@ -312,24 +346,18 @@ try {
     if ($generateCsv) {
         $manifest .= "- audit_report.csv: Detailed audit data\n";
     }
+    if ($pdfManifest !== '') {
+        $manifest .= "- pdfs/: One PDF per document, named by document number\n";
+    }
     $manifest .= "- MANIFEST.txt: This file\n";
-    
-    file_put_contents($manifestFile, $manifest);
-    $filesToZip['MANIFEST.txt'] = $manifestFile;
-
-    // Create ZIP file
-    $zipFilename = 'audit_' . str_replace('-', '', $startDate) . '-' . str_replace('-', '', $endDate) . '_' . date('Ymd_His') . '.zip';
-    $zipPath = $tmpDir . DIRECTORY_SEPARATOR . $zipFilename;
-    
-    $zip = new ZipArchive();
-    if ($zip->open($zipPath, ZipArchive::CREATE) !== true) {
-        throw new Exception('Could not create ZIP file. Ensure the ZipArchive extension is enabled.');
+    if ($pdfManifest !== '') {
+        $manifest .= "\n" . $pdfManifest;
     }
 
-    foreach ($filesToZip as $name => $path) {
-        $zip->addFile($path, $name);
+    $zip->addFromString('MANIFEST.txt', $manifest);
+    if (!$zip->close()) {
+        throw new Exception('Could not write the ZIP file.');
     }
-    $zip->close();
 
     $orgId = request_client_org_id() ?: 0;
     $artifactDir = '/var/www/config/audits/' . $orgId . '/' . date('Ymd_His');
@@ -358,11 +386,8 @@ try {
     
     readfile($zipPath);
 
-    // Cleanup
-    foreach ($filesToZip as $path) {
-        @unlink($path);
-    }
-    @unlink($zipPath);
+    // Cleanup (CSV, staged PDFs, zip)
+    array_map('unlink', glob("$tmpDir/*") ?: []);
     @rmdir($tmpDir);
     
     exit;

@@ -45,7 +45,6 @@ try {
         $includeUnpaid = $requestedType === 'audit' && !empty($_POST['include_unpaid_invoices']);
         $includeContracts = $requestedType === 'audit' && !empty($_POST['include_contracts']);
         $includeQuotes = $requestedType === 'audit' && !empty($_POST['include_quotes']);
-        $includePdfs = $requestedType === 'audit' && !empty($_POST['include_pdfs']);
 
         $filters = null;
         if ($requestedType === 'expense') {
@@ -81,7 +80,7 @@ try {
             $includeContracts ? 1 : 0,
             $includeQuotes ? 1 : 0,
             1,
-            $includePdfs ? 1 : 0,
+            0, // emailed reports carry the CSV only; document PDFs come from the manual export
             $filters === null ? null : json_encode($filters),
             calculateNextRunTime($frequency),
         ]);

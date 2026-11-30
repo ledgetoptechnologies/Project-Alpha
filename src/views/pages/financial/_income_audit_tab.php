@@ -89,7 +89,6 @@ $auditBasisOptions = ['cash' => 'Cash: when payments arrive', 'accrual' => 'Accr
         <label><input type="checkbox" name="include_unpaid_invoices" value="1"> Unpaid invoices</label>
         <label><input type="checkbox" name="include_contracts" value="1"> Contracts</label>
         <label><input type="checkbox" name="include_quotes" value="1"> Quotes</label>
-        <label><input type="checkbox" name="include_pdfs" value="1"> Document PDFs</label>
       </fieldset>
       <div class="field">
         <span class="label-muted">Send to (up to 5)</span>
