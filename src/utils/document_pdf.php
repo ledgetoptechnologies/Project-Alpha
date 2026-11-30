@@ -121,7 +121,8 @@ function document_pdf_add_to_zip(ZipArchive $zip, string $tmpDir, array $documen
     $added = [];
     $skipped = [];
     foreach ($documents as $doc) {
-        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $doc['label']) . '.pdf';
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $doc['label']);
+        $name = (isset($added[$name . '.pdf']) ? $name . '_' . $doc['type'] . (int)$doc['id'] : $name) . '.pdf'; // same number twice must not overwrite
         try {
             @set_time_limit(120); // each document gets its own time budget
             $pdf = $render($doc['type'], (int)$doc['id'], $doc['label']);
@@ -132,7 +133,7 @@ function document_pdf_add_to_zip(ZipArchive $zip, string $tmpDir, array $documen
             if (file_put_contents($path, $pdf) === false || !$zip->addFile($path, 'pdfs/' . $name)) {
                 throw new RuntimeException('could not add the PDF to the zip');
             }
-            $added[] = '- pdfs/' . $name;
+            $added[$name] = '- pdfs/' . $name;
         } catch (Throwable $error) {
             $skipped[] = '- ' . $doc['label'] . ': ' . $error->getMessage();
         }

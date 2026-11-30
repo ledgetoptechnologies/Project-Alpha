@@ -56,11 +56,12 @@ final class AuditExportPdfsTest extends TestCase
             ['type' => 'invoice', 'id' => 11, 'label' => 'I-9002'],
             ['type' => 'contract', 'id' => 12, 'label' => 'LTC-9005'],
             ['type' => 'invoice', 'id' => 13, 'label' => 'LTI-9007'],
+            ['type' => 'contract', 'id' => 14, 'label' => 'LTC-9005'],
         ]);
 
-        self::assertSame(['audit_report.csv', 'pdfs/I-9002.pdf', 'pdfs/LTC-9005.pdf'], $names);
+        self::assertSame(['audit_report.csv', 'pdfs/I-9002.pdf', 'pdfs/LTC-9005.pdf', 'pdfs/LTC-9005_contract14.pdf'], $names);
         self::assertSame('%PDF-1.7 invoice 11 I-9002', $first);
-        self::assertStringContainsString("DOCUMENT PDFS (2 of 3):\n- pdfs/I-9002.pdf\n- pdfs/LTC-9005.pdf\n", $section);
+        self::assertStringContainsString("DOCUMENT PDFS (3 of 4):\n- pdfs/I-9002.pdf\n- pdfs/LTC-9005.pdf\n- pdfs/LTC-9005_contract14.pdf\n", $section);
         self::assertStringContainsString("SKIPPED PDFS (not in this zip):\n- LTI-9007: view failed\n", $section);
     }
 
