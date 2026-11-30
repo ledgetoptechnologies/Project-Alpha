@@ -317,7 +317,10 @@ try {
         }
     }
     $pdfManifest = document_pdf_add_to_zip($zip, $tmpDir, $pdfDocuments,
-        static fn(string $type, int $id, string $label): string => document_pdf_attachment($pdo, $appConfig, $type, $id, $label)['content']);
+        static function (string $type, int $id, string $label) use ($pdo, $appConfig): string {
+            @set_time_limit(120); // each document gets its own time budget
+            return document_pdf_attachment($pdo, $appConfig, $type, $id, $label)['content'];
+        });
 
     // Generate manifest
     $manifest = "=== FINANCIAL AUDIT REPORT ===\n\n";

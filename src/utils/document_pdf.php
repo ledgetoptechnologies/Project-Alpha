@@ -124,7 +124,6 @@ function document_pdf_add_to_zip(ZipArchive $zip, string $tmpDir, array $documen
         $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $doc['label']);
         $name = (isset($added[$name . '.pdf']) ? $name . '_' . $doc['type'] . (int)$doc['id'] : $name) . '.pdf'; // same number twice must not overwrite
         try {
-            @set_time_limit(120); // each document gets its own time budget
             $pdf = $render($doc['type'], (int)$doc['id'], $doc['label']);
             if (!str_starts_with($pdf, '%PDF-')) {
                 throw new RuntimeException('renderer returned no PDF');
