@@ -540,6 +540,7 @@ $termsCustom = pa_terms_is_custom($pdo, $appConfig, 'contract', $contract, $term
   <?php endforeach; ?>
   <div style="page-break-after:always"></div>
   <h3>Terms and Conditions</h3>
+  <?php if ($termsCustom && !defined('PDF_MODE') && !defined('PUBLIC_VIEW')): ?><p class="no-print" data-terms-custom style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600">Terms differ from the default</p><?php endif; ?>
   <?php if ($termsText !== ''): ?>
     <div style="white-space:pre-wrap;padding:6px 0;font-family: Georgia, 'Times New Roman', serif; font-size:13px; line-height:1.6; color:#222;"><?php echo nl2br(htmlspecialchars($termsText)); ?></div>
   <?php else: ?>

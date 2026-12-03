@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/contracts_update.php
 require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../config/db.php';
@@ -171,7 +172,7 @@ try{
     $pdo->prepare('
       UPDATE contracts
       SET client_id=?, project_id=?, organization_id=?, show_contact_on_document=?, billing_mode=?, discount_type=?, discount_value=?, tax_percent=?,
-          subtotal=?, total=?, terms=?, estimated_completion=?, weather_pending=?, deposit_type=?,
+          subtotal=?, total=?, terms=COALESCE(?, terms), estimated_completion=?, weather_pending=?, deposit_type=?,
           deposit_amount=?, deposit_paid=?, fulfillment_date=?, scope=?, memo=?, custom_fields=?,
           start_date=?, end_date=?, billing_interval_count=?, billing_interval_unit=?, pricing_type=?,
           price_per_invoice=?, billing_start_mode=?, invoice_count=?, next_invoice_date=?, service_location_id=?
@@ -220,7 +221,7 @@ try{
       $pdo->prepare('UPDATE contract_recurring_services SET status="ended",next_invoice_date=NULL WHERE contract_id=? AND is_base=1 AND status<>"ended"')->execute([$id]);
     }
   } else {
-    $pdo->prepare('UPDATE contracts SET client_id=?, project_id=?, organization_id=?, show_contact_on_document=?, billing_mode=?, discount_type=?, discount_value=?, tax_percent=?, subtotal=?, total=?, terms=?, estimated_completion=?, weather_pending=?, deposit_type=?, deposit_amount=?, deposit_paid=?, fulfillment_date=?, scope=?, memo=?, custom_fields=?, service_location_id=? WHERE id=?')->execute([$client_id,$project_id,$organizationId,$showContactOnDocument,$billing_mode,$discount_type,$discount_value,$tax_percent,$subtotal,$total,$terms,$estimated,$weather,$deposit_type,$deposit_amount,$deposit_paid,$fulfillment_date,$scope,$memo,$customFieldsJson,$serviceLocationId,$id]);
+    $pdo->prepare('UPDATE contracts SET client_id=?, project_id=?, organization_id=?, show_contact_on_document=?, billing_mode=?, discount_type=?, discount_value=?, tax_percent=?, subtotal=?, total=?, terms=COALESCE(?, terms), estimated_completion=?, weather_pending=?, deposit_type=?, deposit_amount=?, deposit_paid=?, fulfillment_date=?, scope=?, memo=?, custom_fields=?, service_location_id=? WHERE id=?')->execute([$client_id,$project_id,$organizationId,$showContactOnDocument,$billing_mode,$discount_type,$discount_value,$tax_percent,$subtotal,$total,$terms,$estimated,$weather,$deposit_type,$deposit_amount,$deposit_paid,$fulfillment_date,$scope,$memo,$customFieldsJson,$serviceLocationId,$id]);
   }
   
   // Sync changes to regular linked invoices. Long-term recurring invoices are historical billing records and must not be rewritten.
@@ -259,6 +260,9 @@ try{
       $pdo->prepare('UPDATE invoices SET subtotal=?,tax_amount=?,total=?,balance_due=GREATEST(0,?-COALESCE(amount_paid,0)) WHERE id=?')->execute([$actualSubtotal,$actualTax,$actualTotal,$actualTotal,$invId]);
     }
   }
+  // Before any project terms change: issued documents keep the terms they show.
+  pa_terms_library_ensure($pdo, $appConfig);
+  if (array_key_exists('terms_text', $_POST)) pa_terms_store($pdo, 'contract', $id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (int)$organizationId));
   $row = $pdo->prepare('SELECT project_code FROM contracts WHERE id=?');
   $row->execute([$id]);
   $pc = (string)$row->fetchColumn();

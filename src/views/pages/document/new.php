@@ -279,6 +279,8 @@ if ($isInvoice) {
     </div>
     <?php endif; ?>
 
+    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
+
     <?php if ($isInvoice): ?>
     <section class="card invoice-item-editor" aria-labelledby="invoiceItemsHeading">
       <h3 class="card-title" id="invoiceItemsHeading">Line items</h3>
@@ -404,6 +406,7 @@ if ($isInvoice) {
 <?php if (pa_autopay_enabled($appConfig)): ?><script src="<?php echo $e(asset_url('/assets/js/invoice-autopay-preview.js')); ?>" defer></script><?php endif; ?>
 <?php else: ?>
 <script src="<?php echo $e(asset_url('/assets/js/document-new.js')); ?>" defer></script>
+<script src="<?php echo $e(asset_url('/assets/js/terms-picker.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/document-billing-choice.js')); ?>" defer></script>
 <?php endif; ?>
 <script src="<?php echo $e(asset_url('/assets/js/document-recipient-presentation.js')); ?>" defer></script>

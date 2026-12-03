@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/public_quote_action.php
 if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
 
@@ -142,6 +143,7 @@ try {
              $quoteCreator
            ]);
         $contract_id = (int)$pdo->lastInsertId();
+        pa_terms_copy($pdo, 'quote', $qid, 'contract', $contract_id, $appConfig);
         $pdo->prepare('UPDATE contracts SET job_id=?,service_location_id=? WHERE id=?')
           ->execute([!empty($quote['job_id'])?(int)$quote['job_id']:null,!empty($quote['service_location_id'])?(int)$quote['service_location_id']:null,$contract_id]);
         if ($quoteType === 'long_term' && ($quote['pricing_type'] ?? '') === 'per_invoice') {
@@ -186,6 +188,7 @@ try {
           $pdo->prepare('INSERT INTO invoices (contract_id, quote_id, client_id, project_id, invoice_type, billing_mode, discount_type, discount_value, tax_percent, subtotal, total, status, due_date, payment_terms_days, due_date_source, project_code, fulfillment_date, organization_id, show_contact_on_document, created_by, collection_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
              ->execute([$contract_id, $qid, (int)$quote['client_id'], $invoiceProjectId, 'regular', $billingMode, $quote['discount_type'], $quote['discount_value'], $quote['tax_percent'], $invoiceSubtotal, $invoiceTotal, 'draft', $projectBillingContext['due_date'], $projectBillingContext['net_terms_days'], 'terms', $projectCode, $quote['fulfillment_date'] ?? null, $quoteOrgId, (int)($quote['show_contact_on_document'] ?? 0), $quoteCreator, $projectBillingContext['collection_mode']]);
           $invoice_id = (int)$pdo->lastInsertId();
+          pa_terms_copy($pdo, 'contract', $contract_id, 'invoice', $invoice_id, $appConfig);
           $pdo->prepare('UPDATE invoices SET job_id=?,service_location_id=? WHERE id=?')
             ->execute([!empty($quote['job_id'])?(int)$quote['job_id']:null,!empty($quote['service_location_id'])?(int)$quote['service_location_id']:null,$invoice_id]);
 

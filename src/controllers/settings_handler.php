@@ -276,6 +276,16 @@ if (isset($_POST['long_term_terms'])) {
     $lt = trim((string)$_POST['long_term_terms']);
     $settings['long_term_terms'] = $lt !== '' ? mb_substr($lt, 0, 20000) : null;
 }
+if (isset($_POST['on_demand_terms'])) {
+    $od = trim((string)$_POST['on_demand_terms']);
+    $settings['on_demand_terms'] = $od !== '' ? mb_substr($od, 0, 20000) : null;
+}
+if (isset($_POST['terms']) || isset($_POST['long_term_terms']) || isset($_POST['on_demand_terms'])) {
+    // Issued documents keep the terms they show now; only the library defaults change.
+    require_once __DIR__ . '/../config/db.php';
+    require_once __DIR__ . '/../utils/document_terms.php';
+    pa_terms_sync_globals($pdo, $appConfig ?? [], array_merge($appConfig ?? [], $settings));
+}
 // Document issuer policy is independent of divisions and mail transport.
 if (isset($_POST['document_issuer_mode'])) {
     $mode = (string)$_POST['document_issuer_mode'];

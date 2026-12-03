@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/quotes_update.php
 require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../config/db.php';
@@ -80,6 +81,9 @@ try{
     $pdo->prepare('UPDATE quotes SET billing_interval_count=?,billing_interval_unit=?,price_per_invoice=? WHERE id=?')->execute([$intervalCount,$intervalUnit,$recurringRate['amount'],$id]);
     pa_document_recurring_rate_save($pdo, 'quote', $id, $recurringRate);
   }
+  // Before any project terms change: issued documents keep the terms they show.
+  pa_terms_library_ensure($pdo, $appConfig);
+  if (array_key_exists('terms_text', $_POST)) pa_terms_store($pdo, 'quote', $id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (int)$organizationId));
   // Upsert project notes if provided and project_code is known
   $row = $pdo->prepare('SELECT project_code FROM quotes WHERE id=?');
   $row->execute([$id]);

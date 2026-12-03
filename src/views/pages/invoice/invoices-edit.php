@@ -377,6 +377,7 @@ if (!empty($inv['contract_id'])) {
       <div>Job Notes</div>
       <textarea name="project_notes" rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd" placeholder="Shared across related docs"><?php echo htmlspecialchars($pn ?? ''); ?></textarea>
     </label>
+    <?php $termsFamily = 'invoice'; $termsKind = $inv['invoice_type'] ?? null; $termsClientId = (int)($inv['client_id'] ?? 0); $termsDoc = $inv; require __DIR__ . '/../../components/terms_picker.php'; ?>
 
     <?php if ((!isset($appConfig['contract_scope_enabled']) || !empty($appConfig['contract_scope_enabled'])) && !empty($inv['scope'])): ?>
       <div>
@@ -441,6 +442,7 @@ if (!empty($inv['contract_id'])) {
   </form>
 </section>
 
+<script src="<?php echo htmlspecialchars(asset_url('/assets/js/terms-picker.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/invoices-edit-logic.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <?php if(pa_autopay_enabled($appConfig)): ?><script src="<?php echo htmlspecialchars(asset_url('/assets/js/invoice-autopay-preview.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script><?php endif; ?>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-recipient-presentation.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>

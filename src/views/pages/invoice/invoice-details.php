@@ -461,6 +461,7 @@ $showInvoiceTerms = !array_key_exists('invoice_show_terms', $appConfig) || !empt
     }
   ?>
   <?php endif; ?>
+  <?php if ($termsCustom && !defined('PDF_MODE') && !defined('PUBLIC_VIEW')): ?><p class="no-print" data-terms-custom style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600">Terms differ from the default</p><?php endif; ?>
   <?php if (($showInvoiceDueDate && $paymentTermsSummary !== '') || ($showInvoiceTerms && $termsText !== '')): ?>
   <div style="margin:12px 0;padding:12px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc">
     <?php if ($showInvoiceDueDate && $paymentTermsSummary !== ''): ?>

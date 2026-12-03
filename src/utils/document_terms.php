@@ -225,3 +225,23 @@ function pa_terms_store(PDO $pdo, string $family, int $id, array $terms): void
     [$table] = PA_TERMS_TABLES[$family];
     $pdo->prepare("UPDATE {$table} SET terms_set_id = ?, terms = ?, terms_snapshot = 1 WHERE id = ?")->execute([$terms[0], $terms[1], $id]);
 }
+
+/**
+ * Settings saved new global terms: freeze documents to what they show now (with the old
+ * settings), then make the library's global sets match the new text.
+ */
+function pa_terms_sync_globals(PDO $pdo, array $oldConfig, array $newConfig): void
+{
+    pa_terms_library_ensure($pdo, $oldConfig);
+    $standard = pa_terms_clean($newConfig['terms'] ?? '');
+    $upsert = $pdo->prepare('INSERT INTO terms_sets (name, body, scope, default_for) VALUES (?,?,"global",?) ON DUPLICATE KEY UPDATE body = VALUES(body), archived_at = NULL');
+    $drop = $pdo->prepare('DELETE FROM terms_sets WHERE scope = "global" AND default_for = ?');
+    foreach (PA_TERMS_KINDS as $kind => $name) {
+        $body = $kind === 'regular' ? $standard : pa_terms_clean($newConfig[$kind . '_terms'] ?? '');
+        if ($kind === 'regular' || $body !== '') {
+            $upsert->execute([$name, $body, $kind]);
+        } else {
+            $drop->execute([$kind]);
+        }
+    }
+}

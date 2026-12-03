@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/document_terms.php';
 require_once __DIR__ . '/invoice_numbers.php';
 // src/utils/recurring_billing.php
 // Idempotent helper for generating a single long-term recurring invoice.
@@ -199,6 +200,7 @@ function generate_recurring_invoice(PDO $pdo, array $contract, array $appConfig,
         ]);
 
         $invoiceId = (int)$pdo->lastInsertId();
+        pa_terms_copy($pdo, 'contract', (int)$contract['id'], 'invoice', $invoiceId, $appConfig);
 
         // Assign doc number
         $docNumber = pa_next_invoice_doc_number($pdo, 'long_term');
@@ -415,6 +417,7 @@ function generate_recurring_proration_invoice(
             $projectBillingContext['collection_mode'],
         ]);
         $invoiceId = (int)$pdo->lastInsertId();
+        pa_terms_copy($pdo, 'contract', $contractId, 'invoice', $invoiceId, $appConfig);
         $docNumber = pa_next_invoice_doc_number($pdo, 'long_term');
         $pdo->prepare('UPDATE invoices SET doc_number=? WHERE id=?')->execute([$docNumber, $invoiceId]);
 
