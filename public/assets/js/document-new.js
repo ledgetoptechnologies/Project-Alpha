@@ -243,6 +243,8 @@ function togglePricingFields() {
 function loadProjectsForClient(clientId) {
     var section = document.getElementById('projectSection');
     var select = document.getElementById('projectSelect');
+    var error = document.getElementById('projectError');
+    error.hidden = true;
     select.innerHTML = '<option value="">-- Select Project --</option>';
     if (!clientId) {
         section.style.display = 'none';
@@ -260,7 +262,7 @@ function loadProjectsForClient(clientId) {
             });
             section.style.display = select.options.length > 1 ? '' : 'none';
         })
-        .catch(function () { section.style.display = 'none'; });
+        .catch(function () { section.style.display = 'none'; error.hidden = false; });
 }
 
 function createProjectForClient() {

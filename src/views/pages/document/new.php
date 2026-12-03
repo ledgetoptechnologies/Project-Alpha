@@ -151,9 +151,10 @@ if ($isInvoice) {
             <?php endif; ?>
           </select>
         </label>
-        <div class="field doc-new-end">
-          <button type="button" id="createProjectBtn<?php echo $sfx; ?>" class="btn">+ New project for this client</button>
-        </div>
+      </div>
+      <p id="projectError<?php echo $sfx; ?>" class="alert alert-danger" role="alert" hidden>Could not load this client's projects. Try choosing the client again.</p>
+      <div>
+        <button type="button" id="createProjectBtn<?php echo $sfx; ?>" class="btn btn-sm">+ New project for this client</button>
       </div>
       <?php $issuerChoiceRow = []; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
     </div>

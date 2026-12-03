@@ -753,6 +753,10 @@ document.addEventListener('toggle', event => {
 }, true);
 
 // A fixed panel would drift from its row on scroll, so close it instead.
-document.addEventListener('scroll', () => {
-    document.querySelectorAll('details.doc-menu[open]').forEach(menu => menu.removeAttribute('open'));
+document.addEventListener('scroll', event => {
+    document.querySelectorAll('details.doc-menu[open]').forEach(menu => {
+        // Scrolling inside the panel itself keeps it open.
+        if (event.target instanceof Node && menu.contains(event.target)) return;
+        menu.removeAttribute('open');
+    });
 }, { passive: true, capture: true });
