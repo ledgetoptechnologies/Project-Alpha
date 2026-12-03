@@ -292,11 +292,11 @@ if ($isInvoice) {
       </div>
     </section>
     <?php else: ?>
-    <div class="card" id="itemsCard">
-      <h3 class="card-title">Line items</h3>
-      <div id="items" style="display:grid;gap:8px"></div>
+    <section class="card invoice-item-editor" id="itemsCard" aria-labelledby="docItemsHeading">
+      <h3 class="card-title" id="docItemsHeading">Line items</h3>
+      <div id="items" class="invoice-item-editor__rows"></div>
       <button type="button" id="addItemBtn" class="btn btn-sm" style="margin-top:8px">+ Add item</button>
-    </div>
+    </section>
     <?php $travelRuleScope = $as; require __DIR__ . '/../../components/travel_billing_fields.php'; ?>
     <?php if ($scopeEnabled || $as === 'quote'): ?>
     <label class="field"<?php echo $as === 'quote' ? ' data-kind-only="long_term on_demand"' . ($docType === 'regular' ? ' hidden' : '') : ''; ?>>
@@ -352,6 +352,7 @@ if ($isInvoice) {
   </form>
 </section>
 
+<script src="<?php echo $e(asset_url('/assets/js/document-item-editor.js')); ?>" defer></script>
 <?php if ($isInvoice): ?>
 <?php if (pa_workforce_enabled()): ?>
 <div id="trackedTimeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:center;justify-content:center;padding:16px">
