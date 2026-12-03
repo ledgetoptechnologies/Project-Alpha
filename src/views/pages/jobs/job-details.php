@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../utils/invoice_numbers.php';
+require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 ?>
 
 <section>
@@ -84,15 +85,15 @@ require_once __DIR__ . '/../../../utils/invoice_numbers.php';
                             </div>
                             <div class="doc-details" id="quote-details-<?php echo $qid; ?>" style="display:none;margin-top:8px;padding:8px;border-top:1px solid #eee">
                                 <?php
-                                $itemsSt = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total FROM quote_items WHERE quote_id=?');
+                                $itemsSt = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total FROM quote_items WHERE quote_id=? ORDER BY sort_order, id');
                                 $itemsSt->execute([$qid]);
-                                $items = $itemsSt->fetchAll();
+                                $items = invoice_items_in_display_order($itemsSt->fetchAll(PDO::FETCH_ASSOC));
                                 ?>
                                 <div style="font-weight:600;margin-bottom:6px">Items</div>
                                 <?php if ($items): ?>
                                     <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px">
                                         <?php foreach ($items as $it): ?>
-                                            <li><?php echo htmlspecialchars($it['description']); ?> · <?php echo (float)$it['quantity']; ?> × $<?php echo number_format((float)$it['unit_price'], 2); ?> = $<?php echo number_format((float)$it['line_total'], 2); ?></li>
+                                            <li style="<?php echo document_item_name_style($it); ?>"><?php echo htmlspecialchars((string)($it['item'] ?: $it['description'])); ?> · <?php echo (float)$it['quantity']; ?> × $<?php echo number_format((float)$it['unit_price'], 2); ?> = $<?php echo number_format((float)$it['line_total'], 2); ?></li>
                                         <?php endforeach; ?>
                                     </ul>
                                 <?php else: ?>
@@ -161,15 +162,15 @@ require_once __DIR__ . '/../../../utils/invoice_numbers.php';
                             </div>
                             <div class="doc-details" id="contract-details-<?php echo $coid; ?>" style="display:none;margin-top:8px;padding:8px;border-top:1px solid #eee">
                                 <?php
-                                $citems = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total FROM contract_items WHERE contract_id=?');
+                                $citems = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total FROM contract_items WHERE contract_id=? ORDER BY sort_order, id');
                                 $citems->execute([$coid]);
-                                $citemsRows = $citems->fetchAll();
+                                $citemsRows = invoice_items_in_display_order($citems->fetchAll(PDO::FETCH_ASSOC));
                                 ?>
                                 <div style="font-weight:600;margin-bottom:6px">Items</div>
                                 <?php if ($citemsRows): ?>
                                     <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px">
                                         <?php foreach ($citemsRows as $ci): ?>
-                                            <li><?php echo htmlspecialchars($ci['description']); ?> · <?php echo (float)$ci['quantity']; ?> × $<?php echo number_format((float)$ci['unit_price'], 2); ?> = $<?php echo number_format((float)$ci['line_total'], 2); ?></li>
+                                            <li style="<?php echo document_item_name_style($ci); ?>"><?php echo htmlspecialchars((string)($ci['item'] ?: $ci['description'])); ?> · <?php echo (float)$ci['quantity']; ?> × $<?php echo number_format((float)$ci['unit_price'], 2); ?> = $<?php echo number_format((float)$ci['line_total'], 2); ?></li>
                                         <?php endforeach; ?>
                                     </ul>
                                 <?php else: ?>
@@ -212,15 +213,15 @@ require_once __DIR__ . '/../../../utils/invoice_numbers.php';
                             </div>
                             <div class="doc-details" id="invoice-details-<?php echo $ivId; ?>" style="display:none;margin-top:8px;padding:8px;border-top:1px solid #eee">
                                 <?php
-                                $it = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total FROM invoice_items WHERE invoice_id=?');
+                                $it = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total FROM invoice_items WHERE invoice_id=? ORDER BY sort_order, id');
                                 $it->execute([$ivId]);
-                                $itemsInv = $it->fetchAll();
+                                $itemsInv = invoice_items_in_display_order($it->fetchAll(PDO::FETCH_ASSOC));
                                 ?>
                                 <div style="font-weight:600;margin-bottom:6px">Items</div>
                                 <?php if ($itemsInv): ?>
                                     <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px">
                                         <?php foreach ($itemsInv as $ivi): ?>
-                                            <li><?php echo htmlspecialchars($ivi['description']); ?> · <?php echo (float)$ivi['quantity']; ?> × $<?php echo number_format((float)$ivi['unit_price'], 2); ?> = $<?php echo number_format((float)$ivi['line_total'], 2); ?></li>
+                                            <li style="<?php echo document_item_name_style($ivi); ?>"><?php echo htmlspecialchars((string)($ivi['item'] ?: $ivi['description'])); ?> · <?php echo (float)$ivi['quantity']; ?> × $<?php echo number_format((float)$ivi['unit_price'], 2); ?> = $<?php echo number_format((float)$ivi['line_total'], 2); ?></li>
                                         <?php endforeach; ?>
                                     </ul>
                                 <?php else: ?>

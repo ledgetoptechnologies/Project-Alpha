@@ -132,6 +132,28 @@ final class DocumentRecurringRateControllerTest extends TestCase
         self::assertNull($this->service((int)$contract['id'])['monthly_rate']);
     }
 
+    public function testSkippedFormRowsDoNotMoveSubItemsToTheWrongParent(): void
+    {
+        // Row 1 is blank and row 4 is a sub-item of that blank row: both are skipped or lifted, never re-parented.
+        $post = ['client_id'=>$this->client,'doc_type'=>'regular','billing_mode'=>'standard','discount_type'=>'none','discount_value'=>'0','tax_percent'=>'0','deposit_type'=>'none','deposit_value'=>'0','document_issuer_mode'=>'company',
+            'item'=>['2D Map','','Additional acres','Standard Photo package','Orphan export','Extra export'],
+            'item_desc'=>['','','','','',''],'item_qty'=>['1','1','30','1','1','1'],'item_price'=>['300','0','10','150','5','25'],
+            'item_billing_unit'=>array_fill(0,6,'each'),'item_library_id'=>array_fill(0,6,''),
+            'item_key'=>['a','b','c','d','e','f'],'item_parent_key'=>['','','a','','b','d']];
+        $result = $this->post('quote/quotes_create.php', $post);
+        $quote = $this->rows('quotes');self::assertCount(1,$quote,$result['log']);
+        $stmt = $this->pdo->prepare('SELECT i.item, p.item AS parent FROM quote_items i LEFT JOIN quote_items p ON p.id=i.parent_item_id WHERE i.quote_id=? ORDER BY i.id');
+        $stmt->execute([$quote[0]['id']]);
+        self::assertSame([
+            ['item'=>'2D Map','parent'=>null],
+            ['item'=>'Additional acres','parent'=>'2D Map'],
+            ['item'=>'Standard Photo package','parent'=>null],
+            ['item'=>'Orphan export','parent'=>null],
+            ['item'=>'Extra export','parent'=>'Standard Photo package'],
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        foreach ($this->rows('quotes') as $row) $this->pdo->prepare('DELETE FROM quote_items WHERE quote_id=?')->execute([$row['id']]);
+    }
+
     public function testLegacyContractWithoutRateFieldsKeepsPerInvoiceAmount(): void
     {
         $post = $this->basePost();unset($post['rate_basis'],$post['monthly_rate']);$post['price_per_invoice']='650.23';
