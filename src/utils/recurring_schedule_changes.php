@@ -245,18 +245,27 @@ function pa_recurring_undo_change_proration(PDO $pdo, array $change, array $appC
 {
     $invoiceId = (int)($change['proration_invoice_id'] ?? 0);
     if ($invoiceId <= 0) return;
-    $stmt = $pdo->prepare('SELECT status,amount_paid,balance_due FROM invoices WHERE id=? FOR UPDATE');
+    $stmt = $pdo->prepare('SELECT status,amount_paid,balance_due,currency FROM invoices WHERE id=? FOR UPDATE');
     $stmt->execute([$invoiceId]);
     $invoice = $stmt->fetch(PDO::FETCH_ASSOC);
     $reason = 'Scheduled service change cancelled before it took effect';
     if ($invoice && $invoice['status'] !== 'void') {
+        // amount_paid is already net of refunds; credits issued from this invoice are already given back.
         $paid = pricing_money_to_minor(number_format((float)$invoice['amount_paid'], 2, '.', ''));
         if ($paid > 0 && (float)$invoice['balance_due'] > 0.005) {
             throw new DomainException('The prorated invoice for this change is partly paid. Settle or refund it before cancelling the change.');
         }
-        if ($paid > 0) {
-            (new App\Services\ClientCreditLedgerService($pdo))->issueFromInvoice($invoiceId, pricing_minor_to_money($paid), (string)($appConfig['workforce_currency'] ?? 'USD'), $reason, (int)$actor);
-        } else {
+        $credited = $pdo->prepare("SELECT COALESCE(SUM(original_amount),0) FROM client_credits WHERE source_invoice_id=? AND status<>'voided'");
+        $credited->execute([$invoiceId]);
+        $owed = $paid - pricing_money_to_minor(number_format((float)$credited->fetchColumn(), 2, '.', ''));
+        if ($paid > 0 && $owed > 0) {
+            $role = $pdo->prepare('SELECT role FROM users WHERE id=? AND is_disabled=0');
+            $role->execute([(int)$actor]);
+            if (!user_can($pdo, (int)$actor, 'billing.client_credits.manage', 0) && !in_array((string)$role->fetchColumn(), ['admin', 'owner'], true)) {
+                throw new DomainException('Cancelling this change issues a credit for its paid prorated charge. Ask someone with client credit permission to cancel it.');
+            }
+            (new App\Services\ClientCreditLedgerService($pdo))->issueFromInvoice($invoiceId, pricing_minor_to_money($owed), (string)($invoice['currency'] ?: 'USD'), $reason, (int)$actor);
+        } elseif ($paid <= 0) {
             invoice_void($pdo, $invoiceId, $appConfig, $reason, $actor);
         }
     }

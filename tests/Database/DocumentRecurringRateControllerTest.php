@@ -448,4 +448,16 @@ final class DocumentRecurringRateControllerTest extends TestCase
         self::assertSame(1,(int)$changes->fetchColumn(),$result['log']);
         self::assertCount(1,$this->prorations($service));
     }
+
+    public function testResubmittingTheSameTermsWithApprovalTickedApprovesTheQueuedChange(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350');
+        self::assertSame('pending',$this->change($service)['state']);
+        $result = $this->upgrade($id,$service,'350',['client_approved'=>1]);
+        $changes = $this->pdo->prepare('SELECT state FROM contract_recurring_service_changes WHERE recurring_service_id=?');$changes->execute([$service['id']]);
+        self::assertSame(['approved'],$changes->fetchAll(PDO::FETCH_COLUMN),$result['log']);
+        self::assertSame([$this->expected($start,$renewal,35000)],array_column($this->prorations($service),'subtotal'));
+    }
 }

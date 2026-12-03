@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/src/migrations/migration_lib.php';
 require_once dirname(__DIR__, 2) . '/src/utils/recurring_billing.php';
+require_once dirname(__DIR__, 2) . '/src/utils/acl.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -83,6 +84,46 @@ final class RecurringProrationTest extends TestCase
             self::assertNull(pa_recurring_upgrade_proration($pdo, $service, ['amount' => '50.00'] + $upgrade, '2026-11-20'), 'downgrades wait for renewal');
             $pdo->exec("UPDATE invoices SET status='void' WHERE id=" . $periodInvoice);
             self::assertNull(pa_recurring_upgrade_proration($pdo, $service, $upgrade, '2026-11-20'), 'an unbilled period has nothing to top up');
+        } finally {
+            $pdo->rollBack();
+        }
+    }
+
+    public function testCancellingAPaidChargeCreditsWhatIsStillOwedInItsCurrencyAndNeedsCreditPermission(): void
+    {
+        try {
+            $pdo = migration_connection();
+            $pdo->query('SELECT proration_invoice_id FROM contract_recurring_service_changes LIMIT 0');
+        } catch (Throwable) {
+            self::markTestSkipped('Migrated MySQL is required.');
+        }
+        $pdo->beginTransaction();
+        try {
+            $insert = static function (string $sql, array $params) use ($pdo): int { $pdo->prepare($sql)->execute($params); return (int)$pdo->lastInsertId(); };
+            $user = static fn (string $role): int => $insert('INSERT INTO users (username,email,password_hash,role,is_disabled) VALUES (?,?,?,?,0)', ['Synthetic credit ' . bin2hex(random_bytes(4)), bin2hex(random_bytes(8)) . '@example.invalid', 'x', $role]);
+            $admin = $user('admin');
+            $employee = $user('employee');
+            $clientId = $insert('INSERT INTO clients (name,email) VALUES (?,?)', ['Synthetic credit client', 'never-send@example.invalid']);
+            $invoiceId = $insert('INSERT INTO invoices (client_id,invoice_type,subtotal,total,amount_paid,balance_due,status,currency) VALUES (?,"long_term",155.83,155.83,155.83,0,"paid","CAD")', [$clientId]);
+            $change = ['proration_invoice_id' => $invoiceId];
+
+            try {
+                pa_recurring_undo_change_proration($pdo, $change, [], $employee);
+                self::fail('an employee cannot issue the credit');
+            } catch (DomainException $error) {
+                self::assertStringContainsString('client credit permission', $error->getMessage());
+            }
+
+            // 50.00 was already credited from this invoice; only the rest is owed back.
+            (new App\Services\ClientCreditLedgerService($pdo))->issueFromInvoice($invoiceId, '50.00', 'CAD', 'Earlier goodwill credit', $admin);
+            pa_recurring_undo_change_proration($pdo, $change, ['workforce_currency' => 'USD'], $admin);
+            $credits = $pdo->prepare('SELECT original_amount,currency FROM client_credits WHERE source_invoice_id=? ORDER BY created_at,original_amount');
+            $credits->execute([$invoiceId]);
+            self::assertEqualsCanonicalizing([['50.00', 'CAD'], ['105.83', 'CAD']], array_map('array_values', $credits->fetchAll(PDO::FETCH_ASSOC)));
+
+            pa_recurring_undo_change_proration($pdo, $change, [], $admin);
+            $credits->execute([$invoiceId]);
+            self::assertCount(2, $credits->fetchAll(), 'nothing more is owed, so nothing more is credited');
         } finally {
             $pdo->rollBack();
         }

@@ -137,11 +137,17 @@ try {
             'rate_basis' => $rateBasis, 'monthly_rate' => $monthlyRate,
         ]);
         // A resubmitted form finds its own change already queued: nothing more to do.
-        $queuedStmt = $pdo->prepare("SELECT new_values FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved')");
+        $queuedStmt = $pdo->prepare("SELECT * FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved')");
         $queuedStmt->execute([$oldService['id']]);
-        $queued = $queuedStmt->fetchColumn();
+        $queued = $queuedStmt->fetch(PDO::FETCH_ASSOC);
         $compare = array_flip(['name','description','amount','rate_basis','monthly_rate','billing_interval_count','billing_interval_unit','effective_until']);
-        if ($queued !== false && array_map('strval', array_intersect_key(json_decode((string)$queued, true) ?: [], $compare)) == array_map('strval', array_intersect_key(pa_recurring_service_snapshot($newService), $compare))) {
+        $sameTerms = $queued && array_map('strval', array_intersect_key(json_decode((string)$queued['new_values'], true) ?: [], $compare)) == array_map('strval', array_intersect_key(pa_recurring_service_snapshot($newService), $compare));
+        if ($sameTerms && $approved && $queued['state'] === 'pending') {
+            // The same terms, now with the client's approval: approve the queued change rather than queue another.
+            pa_recurring_service_change_action($pdo, $oldService, (int)$queued['id'], 'approve_change');
+            if ($addendumUrl !== null) $pdo->prepare('UPDATE contract_recurring_service_changes SET signed_document_path=? WHERE id=?')->execute([$addendumUrl, (int)$queued['id']]);
+            $prorationInvoiceId = pa_recurring_bill_change_proration($pdo, $oldService, $queued, $appConfig, $prorationOverride, date('Y-m-d'), $prorationDescription);
+        } elseif ($sameTerms) {
             $idempotentReplay = true;
             if ($storedAddendumPath !== null && is_file($storedAddendumPath) && !unlink($storedAddendumPath)) throw new RuntimeException('Could not discard the duplicate signed addendum upload.');
             $storedAddendumPath = null;
