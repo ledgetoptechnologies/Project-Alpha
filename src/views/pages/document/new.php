@@ -97,14 +97,20 @@ if ($isInvoice) {
     <?php endif; ?>
     <div class="doc-new-main">
 
-    <div class="doc-new-kinds" role="radiogroup" aria-label="Kind of work">
-      <?php foreach ($kinds as $key => [$title, $text]): ?>
-        <?php if ($isInvoice && $key !== 'one_time'): ?>
-          <a class="doc-new-kind" href="<?php echo $e(document_new_url('contract', $key, $projectQuery)); ?>" title="Comes from a contract"><?php echo $e($title); ?></a>
-        <?php else: ?>
-          <label class="doc-new-kind" title="<?php echo $e($text); ?>"><input type="radio" name="doc_type" value="<?php echo $e(DOC_NEW_KIND_TYPES[$key]); ?>" <?php echo $key === $kind ? 'checked' : ''; ?>><?php echo $e($title); ?></label>
-        <?php endif; ?>
-      <?php endforeach; ?>
+    <div class="doc-new-kindbar">
+      <div class="doc-new-kinds" role="radiogroup" aria-label="Kind of work">
+        <?php foreach ($kinds as $key => [$title, $text]): if ($isInvoice && $key !== 'one_time') continue; ?>
+          <label class="doc-new-kind"><input type="radio" name="doc_type" value="<?php echo $e(DOC_NEW_KIND_TYPES[$key]); ?>" <?php echo $isInvoice ? "" : "aria-describedby=\"kindHelp-" . $e($key . $sfx) . "\""; ?> <?php echo $key === $kind ? 'checked' : ''; ?>><?php echo $e($title); ?></label>
+        <?php endforeach; ?>
+      </div>
+      <?php if ($isInvoice): ?>
+        <span class="doc-new-kind-help">Recurring or as-needed work starts as a contract:
+          <a href="<?php echo $e(document_new_url('contract', 'recurring', $projectQuery)); ?>">Recurring service</a> or
+          <a href="<?php echo $e(document_new_url('contract', 'as_needed', $projectQuery)); ?>">As-needed</a>
+        </span>
+      <?php else: ?>
+        <?php foreach ($kinds as $key => [, $text]): ?><span class="doc-new-kind-help" id="kindHelp-<?php echo $e($key . $sfx); ?>" data-kind-help="<?php echo $e(DOC_NEW_KIND_TYPES[$key]); ?>"><?php echo $e($text); ?></span><?php endforeach; ?>
+      <?php endif; ?>
     </div>
 
     <?php $issuerChoiceRow = []; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
@@ -150,11 +156,11 @@ if ($isInvoice) {
           <input id="discountValue<?php echo $sfx; ?>" class="input" type="number" step="0.01" name="discount_value" value="0">
         </label>
         <?php if ($depositEnabled) echo renderDepositField([]); ?>
+        <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
         <div<?php echo $isInvoice ? ' id="generalRecipientServiceLocation"' : ''; ?>>
           <?php $documentServiceLocationId = 0; require __DIR__ . '/../../components/document_service_location_fields.php'; ?>
         </div>
     </div>
-    <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
 
     <?php if (!$isInvoice): ?>
     <div class="card" data-kind-only="long_term"<?php echo $docType === 'long_term' ? '' : ' hidden'; ?>>
@@ -246,13 +252,11 @@ if ($isInvoice) {
     <?php if ($isInvoice || $customFieldsHtml !== ''): ?>
     <div class="doc-new-fields" id="termsCard<?php echo $sfx; ?>">
       <?php if ($isInvoice): ?>
-        <div class="doc-new-grid">
-          <label class="field"><span class="label">Due date</span>
-            <input class="input" type="date" name="due_date" value="<?php echo $e($defaultDue); ?>">
-          </label>
-        </div>
+        <label class="field"><span class="label">Due date</span>
+          <input class="input" type="date" name="due_date" value="<?php echo $e($defaultDue); ?>">
+        </label>
       <?php endif; ?>
-      <div id="customFieldsContainer<?php echo $sfx; ?>"><?php echo $customFieldsHtml; ?></div>
+      <div id="customFieldsContainer<?php echo $sfx; ?>" class="doc-new-custom"><?php echo $customFieldsHtml; ?></div>
     </div>
     <?php endif; ?>
 

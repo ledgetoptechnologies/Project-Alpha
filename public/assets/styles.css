@@ -1238,7 +1238,17 @@ a.doc-chain__step:hover{background:#f9fafb}
 .doc-new-kind input{position:absolute;opacity:0;pointer-events:none}
 .doc-new-kind:has(input:checked){background:#111827;color:#fff}
 .doc-new-kind:has(input:focus-visible){outline:2px solid var(--nav-accent);outline-offset:-2px}
-a.doc-new-kind{color:var(--muted);font-weight:500}
+.doc-new-kindbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.doc-new-kind-help{font-size:12px;color:var(--muted)}
+.doc-new-kind-help a{color:inherit;text-decoration:underline}
+/* Show only the chosen kind's one-line description; screen readers get it via aria-describedby. */
+.doc-new-kind-help[data-kind-help]{display:none}
+.doc-new-kindbar:has(input[value="regular"]:checked) [data-kind-help="regular"],
+.doc-new-kindbar:has(input[value="long_term"]:checked) [data-kind-help="long_term"],
+.doc-new-kindbar:has(input[value="on_demand"]:checked) [data-kind-help="on_demand"]{display:inline}
+/* Custom fields join the page's two-column grid; the renderer's own inline grid is flattened. */
+.doc-new-custom,.doc-new-custom>div{display:contents!important}
+.doc-new-fields .doc-new-check{align-self:end;min-height:38px}
 .doc-new-fields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .doc-new-fields .field{margin:0}
 .doc-new .field .label{font-size:14px}
