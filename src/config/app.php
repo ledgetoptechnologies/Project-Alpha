@@ -219,7 +219,7 @@ try {
             'default_mileage_rate', 'default_mileage_included_miles', 'default_mileage_charge_method',
             'default_mileage_include_return_trip', 'default_mileage_bill_return_trip', 'mileage_tracking_enabled',
             'terms', 'long_term_terms', 'on_demand_terms',
-            'net_terms_days', 'documents_valid_days', 'payment_methods',
+            'net_terms_days', 'documents_valid_days', 'payment_methods', 'recurring_proration_policy',
             'quote_auto_create_contract', 'quote_auto_create_invoice', 'quotes_show_terms',
             'invoice_auto_send_due_7days', 'invoice_auto_send_overdue_weekly', 'invoice_auto_email_on_generate',
             'invoice_auto_email_on_contract_complete',

@@ -102,6 +102,7 @@ final class RecurringServicePanelRenderTest extends TestCase
         $html = $this->render([$change], 'per_invoice', ['effective_until'=>'2027-06-30']);
         self::assertStringContainsString('Awaiting client approval', $html);
         self::assertStringContainsString('so it will not be charged', $html);
+        self::assertSame(1, substr_count($html, 'name="proration_amount" min="0" step="0.01" placeholder="Calculated" value=""'), 'approval can override the prorated charge');
     }
 
     public function testLaterApprovedProposalDoesNotHideWarningForNextAnnualPeriod(): void

@@ -572,6 +572,7 @@ $generalConfigKeys = [
     'signature_agreement', 'review_link', 'suppress_assets_warning',
     'cron_enabled', 'cron_schedule', 'cron_custom',
     'processor_import_standalone_income', 'processor_import_auto_create_clients',
+    'recurring_proration_policy',
 ];
 if (!pa_workforce_enabled()) {
     foreach (array_keys($settings) as $key) {

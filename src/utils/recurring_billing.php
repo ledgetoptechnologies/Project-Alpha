@@ -372,12 +372,9 @@ function generate_recurring_proration_invoice(
         $organizationId = pa_document_effective_organization_id($pdo, 'contract', $contractId);
         if($generationKey!==null){$existing=$pdo->prepare('SELECT id FROM invoices WHERE contract_id=? AND generation_key=? LIMIT 1');$existing->execute([$contractId,$generationKey]);$existingId=(int)$existing->fetchColumn();if($existingId>0){if($ownsTransaction)$pdo->commit();return$existingId;}}
 
-        $discount = 0.0;
-        if (($contract['discount_type'] ?? 'none') === 'percent') {
-            $discount = max(0, min(100, (float)$contract['discount_value'])) * $subtotal / 100;
-        } elseif (($contract['discount_type'] ?? 'none') === 'fixed') {
-            $discount = min($subtotal, max(0, (float)$contract['discount_value']));
-        }
+        // A fixed per-invoice discount belongs to the period invoice; only a percentage scales to a partial charge.
+        $discountType = ($contract['discount_type'] ?? 'none') === 'percent' ? 'percent' : 'none';
+        $discount = $discountType === 'percent' ? max(0, min(100, (float)$contract['discount_value'])) * $subtotal / 100 : 0.0;
         $taxable = max(0, $subtotal - $discount);
         $tax = max(0, (float)$contract['tax_percent']) * $taxable / 100;
         $total = max(0, $taxable + $tax);
@@ -404,8 +401,8 @@ function generate_recurring_proration_invoice(
             (int)($contract['show_contact_on_document'] ?? 0),
             !empty($contract['created_by']) ? (int)$contract['created_by'] : null,
             'long_term',
-            $contract['discount_type'] ?? 'none',
-            (float)($contract['discount_value'] ?? 0),
+            $discountType,
+            $discountType === 'percent' ? (float)($contract['discount_value'] ?? 0) : 0.0,
             (float)($contract['tax_percent'] ?? 0),
             $subtotal,
             $total,

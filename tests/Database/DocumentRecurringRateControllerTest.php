@@ -65,7 +65,7 @@ final class DocumentRecurringRateControllerTest extends TestCase
             'billing_start_mode'=>'manual','deposit_type'=>'none','deposit_value'=>'0','discount_type'=>'none','tax_percent'=>'0','document_issuer_mode'=>'company'];
     }
 
-    private function post(string $controller, array $post, bool $publicCsrf = false, bool $unauthorized = false): array
+    private function post(string $controller, array $post, bool $publicCsrf = false, bool $unauthorized = false, array $config = []): array
     {
         $root = dirname(__DIR__, 2);
         $log = tempnam(sys_get_temp_dir(), 'pa-rate-controller-');
@@ -77,7 +77,7 @@ final class DocumentRecurringRateControllerTest extends TestCase
             .'session_start();$_SESSION=["user"=>["id"=>'.$user.',"role"=>'.var_export($unauthorized?'user':'admin',true).']];'
             .'$_POST='.var_export($post,true).';$_SERVER["REQUEST_METHOD"]="POST";$_SERVER["REMOTE_ADDR"]="192.0.2.90";$_SERVER["HTTP_X_REQUESTED_WITH"]="XMLHttpRequest";'
             .'require '.var_export($root.'/src/config/db.php',true).';require '.var_export($root.'/src/config/app.php',true).';require '.var_export($root.'/src/utils/acl.php',true).';'
-            .'$appConfig["invoice_auto_email_on_generate"]=0;$appConfig["quote_auto_create_contract"]=1;$appConfig["smtp_host"]="";$appConfig["email_provider"]="disabled";'
+            .'$appConfig='.var_export($config,true).'+$appConfig;$appConfig["invoice_auto_email_on_generate"]=0;$appConfig["quote_auto_create_contract"]=1;$appConfig["smtp_host"]="";$appConfig["email_provider"]="disabled";'
             .'register_shutdown_function(static function(){file_put_contents('.var_export($response,true).',json_encode(["status"=>http_response_code()]));});';
         if ($publicCsrf) $script .= 'require '.var_export($root.'/src/utils/csrf_sf.php',true).';$_POST["csrf"]=csrf_sf_token("public_quote_action");';
         $script .= 'require '.var_export($root.'/src/controllers/'.$controller,true).';';
@@ -281,29 +281,171 @@ final class DocumentRecurringRateControllerTest extends TestCase
         self::assertSame('100.01',json_decode($change['new_values'],true)['amount']);
     }
 
-    public function testApprovingAnUpgradeBillsTheRestOfThePeriodOnce(): void
+    /** An active $75/month service whose current period [start, renewal) is billed. @return array{0:int,1:array} */
+    private function billedService(string $start, string $renewal): array
     {
-        $result = $this->post('contract/long_term_contracts_create.php',$this->basePost());
-        $contracts = $this->rows('contracts');self::assertCount(1,$contracts,$result['log']);$id = (int)$contracts[0]['id'];
-        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
-        $this->pdo->prepare('UPDATE contracts SET status="active",signed_pdf_path="synthetic.pdf",next_invoice_date=? WHERE id=?')->execute([$renewal,$id]);
+        $this->post('contract/long_term_contracts_create.php',$this->basePost());
+        $contracts = $this->rows('contracts');$id = (int)end($contracts)['id'];
+        $this->pdo->prepare('UPDATE contracts SET status="active",signed_pdf_path="synthetic.pdf",next_invoice_date=?,billing_interval_unit="month" WHERE id=?')->execute([$renewal,$id]);
         $this->pdo->prepare('UPDATE contract_recurring_services SET status="active",approval_status="approved",rate_basis="per_period",monthly_rate=NULL,amount=75,billing_interval_unit="month",effective_from=?,billing_anchor_date=?,next_invoice_date=? WHERE contract_id=?')->execute([$start,$start,$renewal,$id]);
         $service = $this->service($id);
         $this->pdo->prepare('INSERT INTO invoices (contract_id,client_id,invoice_type,subtotal,total,balance_due,status) VALUES (?,?,"long_term",75,75,75,"unpaid")')->execute([$id,$this->client]);
         $this->pdo->prepare('INSERT INTO recurring_invoice_coverage (recurring_service_id,invoice_id,coverage_start,coverage_end,rate_basis,amount,schedule_snapshot) VALUES (?,?,?,?,"per_period",75,"{}")')->execute([$service['id'],(int)$this->pdo->lastInsertId(),$start,$renewal]);
+        return [$id,$service];
+    }
 
-        $post = ['contract_id'=>$id,'service_id'=>$service['id'],'name'=>$service['name'],'amount'=>'350','rate_basis'=>'per_period','billing_interval_count'=>1,'billing_interval_unit'=>'month','effective_from'=>$renewal,'next_invoice_date'=>$renewal];
-        $result = $this->post('contract/long_term_recurring_service_save.php',$post);
-        $change = $this->pdo->prepare('SELECT * FROM contract_recurring_service_changes WHERE contract_id=?');$change->execute([$id]);$queued = $change->fetch(PDO::FETCH_ASSOC);
+    private function upgrade(int $id, array $service, string $amount, array $extra = [], array $config = []): array
+    {
+        $post = $extra + ['contract_id'=>$id,'service_id'=>$service['id'],'name'=>$service['name'],'amount'=>$amount,'rate_basis'=>'per_period','billing_interval_count'=>1,'billing_interval_unit'=>'month','effective_from'=>$service['next_invoice_date'],'next_invoice_date'=>$service['next_invoice_date']];
+        return $this->post('contract/long_term_recurring_service_save.php',$post,false,false,$config);
+    }
+
+    private function act(int $id, array $service, string $action, ?int $changeId = null, array $extra = [], array $config = []): array
+    {
+        return $this->post('contract/long_term_recurring_service_action.php',$extra + ['contract_id'=>$id,'service_id'=>$service['id'],'change_id'=>$changeId ?? $this->change($service)['id'],'service_action'=>$action],false,false,$config);
+    }
+
+    private function change(array $service): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM contract_recurring_service_changes WHERE recurring_service_id=? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$service['id']]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** Live proration charges with their coverage. */
+    private function prorations(array $service): array
+    {
+        $stmt = $this->pdo->prepare('SELECT i.id,i.subtotal,i.status,c.coverage_start,c.coverage_end FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source="proration" ORDER BY c.id');
+        $stmt->execute([$service['id']]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function expected(string $start, string $renewal, int $newMinor): string
+    {
+        return pa_recurring_rate_money(pa_recurring_proration_minor(7500,$newMinor,$start,$renewal,date('Y-m-d')));
+    }
+
+    public function testApprovingAnUpgradeBillsTheRestOfThePeriodOnceAndRenewalBillsTheNewPrice(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $result = $this->upgrade($id,$service,'350');
+        $queued = $this->change($service);
         self::assertSame(['pending','upgrade'],[$queued['state'] ?? null,$queued['kind'] ?? null],$result['log']);
-        $prorations = $this->pdo->prepare('SELECT i.subtotal,c.coverage_start,c.coverage_end FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source="proration"');
-        $prorations->execute([$service['id']]);self::assertSame([],$prorations->fetchAll(PDO::FETCH_ASSOC),'nothing is billed before the client approves');
+        self::assertSame([],$this->prorations($service),'nothing is billed before the client approves');
 
-        $approve = ['contract_id'=>$id,'service_id'=>$service['id'],'change_id'=>$queued['id'],'service_action'=>'approve_change'];
-        $result = $this->post('contract/long_term_recurring_service_action.php',$approve);
-        $expected = pa_recurring_rate_money(pa_recurring_proration_minor(7500,35000,$start,$renewal,date('Y-m-d')));
-        $prorations->execute([$service['id']]);
-        self::assertSame([['subtotal'=>$expected,'coverage_start'=>date('Y-m-d'),'coverage_end'=>$renewal]],$prorations->fetchAll(PDO::FETCH_ASSOC),$result['log']);
+        $result = $this->act($id,$service,'approve_change');
+        $charges = $this->prorations($service);
+        self::assertCount(1,$charges,$result['log']);
+        self::assertSame([$this->expected($start,$renewal,35000),date('Y-m-d'),$renewal],[$charges[0]['subtotal'],$charges[0]['coverage_start'],$charges[0]['coverage_end']]);
+        self::assertSame((int)$charges[0]['id'],(int)$this->change($service)['proration_invoice_id']);
         self::assertSame('75.00',$this->service($id)['amount'],'the new rate starts at renewal');
+
+        $renewalInvoice = generate_recurring_invoice($this->pdo,['id'=>$id],['invoice_auto_email_on_generate'=>0,'brand_name'=>'Synthetic tests','from_company'=>'Synthetic tests'],new DateTimeImmutable($renewal));
+        self::assertNotNull($renewalInvoice);
+        $periods = $this->pdo->prepare('SELECT amount FROM recurring_invoice_coverage WHERE recurring_service_id=? AND source="period" AND coverage_start=?');
+        $periods->execute([$service['id'],$renewal]);
+        self::assertSame(['350.00'],$periods->fetchAll(PDO::FETCH_COLUMN),'renewal bills the new price exactly once');
+        self::assertCount(1,$this->prorations($service));
+    }
+
+    public function testCancellingOrEndingAnApprovedUpgradeTakesItsChargeBack(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['client_approved'=>1]);
+        $first = (int)$this->change($service)['proration_invoice_id'];
+        self::assertGreaterThan(0,$first);
+        $result = $this->act($id,$service,'cancel_change');
+        $status = $this->pdo->prepare('SELECT status FROM invoices WHERE id=?');$status->execute([$first]);
+        self::assertSame('void',$status->fetchColumn(),$result['log']);
+        self::assertSame([],$this->prorations($service),'its coverage goes with it');
+
+        // A paid charge becomes a client credit when the service ends before the change.
+        $this->upgrade($id,$service,'400',['client_approved'=>1]);
+        $second = (int)$this->change($service)['proration_invoice_id'];
+        self::assertGreaterThan($first,$second);
+        $this->pdo->prepare('UPDATE invoices SET status="paid",amount_paid=total,balance_due=0 WHERE id=?')->execute([$second]);
+        $this->pdo->prepare('UPDATE users SET is_disabled=0 WHERE id=?')->execute([$this->users[0]]);
+        try {
+            $result = $this->act($id,$service,'end');
+            $credit = $this->pdo->prepare('SELECT original_amount FROM client_credits WHERE source_invoice_id=?');$credit->execute([$second]);
+            $total = $this->pdo->prepare('SELECT total FROM invoices WHERE id=?');$total->execute([$second]);
+            self::assertSame($total->fetchColumn(),$credit->fetchColumn(),$result['log']);
+            self::assertSame([],$this->prorations($service));
+            self::assertSame('ended',$this->service($id)['status']);
+        } finally {
+            $this->pdo->prepare('DELETE e FROM client_credit_events e JOIN client_credits c ON c.id=e.client_credit_id WHERE c.client_id=?')->execute([$this->client]);
+            $this->pdo->prepare('DELETE FROM client_credits WHERE client_id=?')->execute([$this->client]);
+            $this->pdo->prepare('UPDATE users SET is_disabled=1 WHERE id=?')->execute([$this->users[0]]);
+        }
+    }
+
+    public function testApprovingOnRenewalDayBillsNothingAndRaisesNoError(): void
+    {
+        $start = date('Y-m-d',strtotime('-1 month'));$renewal = date('Y-m-d');
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350');
+        $result = $this->act($id,$service,'approve_change');
+        self::assertSame('applied',$this->change($service)['state'],'approved, and the renewal due today applies it at once: '.$result['log']);
+        self::assertSame([],$this->prorations($service));
+    }
+
+    public function testStaffOverridesAreKeptUntilApprovalAndZeroSkipsTheCharge(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['proration_amount'=>'120']);
+        self::assertSame('120.00',$this->change($service)['proration_override']);
+        $this->act($id,$service,'approve_change');
+        self::assertSame(['120.00'],array_column($this->prorations($service),'subtotal'));
+
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['proration_amount'=>'0']);
+        $this->act($id,$service,'approve_change');
+        self::assertSame('approved',$this->change($service)['state']);
+        self::assertSame([],$this->prorations($service),'a stored 0 skips the charge');
+
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['proration_amount'=>'120']);
+        $this->act($id,$service,'approve_change',null,['proration_amount'=>'40']);
+        self::assertSame(['40.00'],array_column($this->prorations($service),'subtotal'),'the amount typed at approval wins');
+    }
+
+    public function testReapprovingAfterAVoidBillsAFreshChargeThatOwnsTheCoverage(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['client_approved'=>1]);
+        $first = (int)$this->change($service)['proration_invoice_id'];
+        $this->act($id,$service,'approve_change');
+        self::assertSame($first,(int)$this->change($service)['proration_invoice_id'],'approving again while the charge is live bills nothing new');
+        $this->pdo->prepare('UPDATE invoices SET status="void",balance_due=0 WHERE id=?')->execute([$first]);
+        $result = $this->act($id,$service,'approve_change');
+        $charges = $this->prorations($service);
+        self::assertCount(1,$charges,$result['log']);
+        self::assertNotSame($first,(int)$charges[0]['id']);
+        self::assertSame(['unpaid',$this->expected($start,$renewal,35000)],[$charges[0]['status'],$charges[0]['subtotal']]);
+    }
+
+    public function testManualPolicyBillsNothingUntilRenewal(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',[],['recurring_proration_policy'=>'manual']);
+        $this->act($id,$service,'approve_change',null,[],['recurring_proration_policy'=>'manual']);
+        self::assertSame('approved',$this->change($service)['state']);
+        self::assertSame([],$this->prorations($service));
+    }
+
+    public function testAReplayedSaveChangesNothing(): void
+    {
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        [$id,$service] = $this->billedService($start,$renewal);
+        $this->upgrade($id,$service,'350',['client_approved'=>1,'generation_key'=>str_repeat('a',32)]);
+        $result = $this->upgrade($id,$service,'350',['client_approved'=>1,'generation_key'=>str_repeat('a',32)]);
+        $changes = $this->pdo->prepare('SELECT COUNT(*) FROM contract_recurring_service_changes WHERE recurring_service_id=?');$changes->execute([$service['id']]);
+        self::assertSame(1,(int)$changes->fetchColumn(),$result['log']);
+        self::assertCount(1,$this->prorations($service));
     }
 }

@@ -44,7 +44,7 @@ function pa_recurring_change_boundary(array $service, string $today): string
 }
 
 /** Caller holds the contract and service row locks in a transaction. */
-function pa_recurring_service_queue_change(PDO $pdo, array $service, array $values, bool $approved, ?string $signedDocument, ?int $actor, ?string $today = null): int
+function pa_recurring_service_queue_change(PDO $pdo, array $service, array $values, bool $approved, ?string $signedDocument, ?int $actor, ?string $today = null, ?string $prorationOverride = null): int
 {
     if (!$pdo->inTransaction()) throw new LogicException('Schedule changes require a transaction.');
     $boundary = pa_recurring_change_boundary($service, $today ?? date('Y-m-d'));
@@ -63,10 +63,10 @@ function pa_recurring_service_queue_change(PDO $pdo, array $service, array $valu
         throw new DomainException('The service end date precedes the next renewal.');
     }
     pa_recurring_service_period_end($values, $boundary);
-    $stmt = $pdo->prepare('INSERT INTO contract_recurring_service_changes (contract_id,recurring_service_id,effective_date,state,kind,old_values,new_values,signed_document_path,created_by,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $stmt = $pdo->prepare('INSERT INTO contract_recurring_service_changes (contract_id,recurring_service_id,effective_date,state,kind,old_values,new_values,signed_document_path,created_by,approved_at,proration_override) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
     $stmt->execute([(int)$service['contract_id'], (int)$service['id'], $boundary, $approved ? 'approved' : 'pending', pa_recurring_change_kind($service, $values),
         json_encode(pa_recurring_service_snapshot($service), JSON_THROW_ON_ERROR), json_encode($values, JSON_THROW_ON_ERROR),
-        $signedDocument, $actor, $approved ? date('Y-m-d H:i:s') : null]);
+        $signedDocument, $actor, $approved ? date('Y-m-d H:i:s') : null, $prorationOverride]);
     return (int)$pdo->lastInsertId();
 }
 
@@ -160,8 +160,8 @@ function pa_recurring_proration_span(PDO $pdo, array $service, string $today): ?
     $stmt = $pdo->prepare("SELECT c.coverage_start FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source='period' AND c.coverage_end=? AND i.status<>'void' ORDER BY c.id DESC LIMIT 1");
     $stmt->execute([(int)$service['id'], $end]);
     $periodStart = $stmt->fetchColumn();
-    if ($periodStart === false) return null;
-    if ($today < (string)$periodStart || $today >= $end) {
+    if ($periodStart === false || $today >= $end) return null; // unbilled, or renewal day: nothing left to top up
+    if ($today < (string)$periodStart) {
         throw new DomainException('Today falls outside the last billed period, so it cannot be prorated. Enter 0 as the prorated charge, or make the change once that period starts.');
     }
     $prorated = $pdo->prepare("SELECT c.id FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source='proration' AND c.coverage_start<? AND c.coverage_end>? AND i.status<>'void' LIMIT 1");
@@ -190,4 +190,75 @@ function pa_recurring_record_proration_coverage(PDO $pdo, array $service, int $i
 {
     $pdo->prepare("INSERT INTO recurring_invoice_coverage (recurring_service_id,invoice_id,coverage_start,coverage_end,rate_basis,monthly_rate,amount,schedule_snapshot,source) VALUES (?,?,?,?,?,?,?,?,'proration')")
         ->execute([(int)$service['id'], $invoiceId, $start, $end, (string)($service['rate_basis'] ?? 'per_period'), $service['monthly_rate'] ?? null, $amount, json_encode(pa_recurring_service_snapshot($service), JSON_THROW_ON_ERROR)]);
+}
+
+/** Money typed by staff: '' means calculate, otherwise a non-negative amount (0 skips the charge). */
+function pa_recurring_proration_override(string $raw): ?string
+{
+    $raw = trim($raw);
+    if ($raw === '') return null;
+    if (!preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $raw)) throw new DomainException('Enter the prorated charge as an amount with at most two decimal places, or 0 to skip it.');
+    return number_format((float)$raw, 2, '.', '');
+}
+
+/**
+ * Bills the proration for an approved change once: the typed override (or the one stored with
+ * the change), else the calculated upgrade when the policy allows. A void earlier charge is
+ * treated as absent. Returns the live proration invoice, or null when nothing is owed.
+ */
+function pa_recurring_bill_change_proration(PDO $pdo, array $service, array $change, array $appConfig, ?string $override, string $today, string $description = ''): ?int
+{
+    $previous = (int)($change['proration_invoice_id'] ?? 0);
+    if ($previous > 0) {
+        $status = $pdo->prepare('SELECT status FROM invoices WHERE id=?');
+        $status->execute([$previous]);
+        $current = $status->fetchColumn();
+        if ($current !== false && $current !== 'void') return $previous;
+    }
+    $override ??= isset($change['proration_override']) ? (string)$change['proration_override'] : null;
+    if ($override === null) {
+        if (($appConfig['recurring_proration_policy'] ?? 'immediate_upgrade') !== 'immediate_upgrade') return null;
+        $proration = pa_recurring_upgrade_proration($pdo, $service, json_decode((string)$change['new_values'], true, 32, JSON_THROW_ON_ERROR), $today);
+        if ($proration === null) return null;
+    } else {
+        if (pricing_money_to_minor($override) <= 0) return null;
+        $span = pa_recurring_proration_span($pdo, $service, $today);
+        if ($span === null) {
+            if ($today < (string)$service['next_invoice_date']) throw new DomainException('The current period has not been billed, so there is nothing to prorate.');
+            return null;
+        }
+        $lastDay = (new DateTimeImmutable($span['end']))->modify('-1 day')->format('Y-m-d');
+        $proration = ['amount' => pricing_minor_to_money(pricing_money_to_minor($override)), 'start' => $span['start'], 'end' => $span['end'],
+            'description' => 'Prorated charge | Service period: ' . $span['start'] . ' through ' . $lastDay];
+    }
+    // The live charge owns the span; coverage of a voided charge goes with it.
+    $pdo->prepare("DELETE c FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source='proration' AND i.status='void'")->execute([(int)$service['id']]);
+    $invoiceId = (int)generate_recurring_proration_invoice($pdo, (int)$service['contract_id'], (int)$service['id'], (float)$proration['amount'],
+        trim($description) !== '' ? $description : $proration['description'], $appConfig, hash('sha256', 'recurring-proration-change:' . (int)$change['id'] . ':' . $previous));
+    pa_recurring_record_proration_coverage($pdo, $service, $invoiceId, $proration['amount'], $proration['start'], $proration['end']);
+    $pdo->prepare('UPDATE contract_recurring_service_changes SET proration_invoice_id=? WHERE id=?')->execute([$invoiceId, (int)$change['id']]);
+    return $invoiceId;
+}
+
+/** A change cancelled before it takes effect takes its charge back: void it when unpaid, credit it when paid. */
+function pa_recurring_undo_change_proration(PDO $pdo, array $change, array $appConfig, ?int $actor): void
+{
+    $invoiceId = (int)($change['proration_invoice_id'] ?? 0);
+    if ($invoiceId <= 0) return;
+    $stmt = $pdo->prepare('SELECT status,amount_paid,balance_due FROM invoices WHERE id=? FOR UPDATE');
+    $stmt->execute([$invoiceId]);
+    $invoice = $stmt->fetch(PDO::FETCH_ASSOC);
+    $reason = 'Scheduled service change cancelled before it took effect';
+    if ($invoice && $invoice['status'] !== 'void') {
+        $paid = pricing_money_to_minor(number_format((float)$invoice['amount_paid'], 2, '.', ''));
+        if ($paid > 0 && (float)$invoice['balance_due'] > 0.005) {
+            throw new DomainException('The prorated invoice for this change is partly paid. Settle or refund it before cancelling the change.');
+        }
+        if ($paid > 0) {
+            (new App\Services\ClientCreditLedgerService($pdo))->issueFromInvoice($invoiceId, pricing_minor_to_money($paid), (string)($appConfig['workforce_currency'] ?? 'USD'), $reason, (int)$actor);
+        } else {
+            invoice_void($pdo, $invoiceId, $appConfig, $reason, $actor);
+        }
+    }
+    $pdo->prepare("DELETE FROM recurring_invoice_coverage WHERE invoice_id=? AND source='proration'")->execute([$invoiceId]);
 }

@@ -7,3 +7,9 @@ ALTER TABLE recurring_invoice_coverage
 
 ALTER TABLE contract_recurring_service_changes
     ADD COLUMN kind ENUM('upgrade','downgrade','interval') NULL;
+
+-- A pending change keeps the staff override until approval; the invoice it
+-- billed lets a cancellation void or credit that charge.
+ALTER TABLE contract_recurring_service_changes
+    ADD COLUMN proration_override DECIMAL(12,2) NULL,
+    ADD COLUMN proration_invoice_id INT NULL;

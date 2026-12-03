@@ -19,6 +19,14 @@ final class RecurringProrationTest extends TestCase
         self::assertSame(0, pa_recurring_proration_minor(7500, 35000, '2026-11-01', '2026-12-01', '2026-10-31'), 'never before the billed period');
     }
 
+    public function testFebruaryLeapYearsAndYearlyPeriodsUseTheirOwnLength(): void
+    {
+        self::assertSame(13750, pa_recurring_proration_minor(7500, 35000, '2027-02-01', '2027-03-01', '2027-02-15'), '275 x 14/28');
+        self::assertSame(14224, pa_recurring_proration_minor(7500, 35000, '2028-02-01', '2028-03-01', '2028-02-15'), '275 x 15/29');
+        self::assertSame(50411, pa_recurring_proration_minor(90000, 190000, '2026-01-01', '2027-01-01', '2026-07-01'), '1000 x 184/365');
+        self::assertSame(50273, pa_recurring_proration_minor(90000, 190000, '2028-01-01', '2029-01-01', '2028-07-01'), '1000 x 184/366');
+    }
+
     public function testChangesAreClassifiedForRenewal(): void
     {
         $monthly = ['amount' => '75.00', 'billing_interval_count' => 1, 'billing_interval_unit' => 'month', 'rate_basis' => 'per_period'];
@@ -54,6 +62,15 @@ final class RecurringProrationTest extends TestCase
             $invoiceId = generate_recurring_proration_invoice($pdo, $contractId, $serviceId, (float)$proration['amount'], $proration['description'], ['net_terms_days' => 14], 'synthetic-proration-' . $serviceId);
             pa_recurring_record_proration_coverage($pdo, $service, $invoiceId, $proration['amount'], $proration['start'], $proration['end']);
             self::assertSame('155.83', $pdo->query('SELECT subtotal FROM invoices WHERE id=' . $invoiceId)->fetchColumn());
+
+            // A fixed per-invoice discount stays on period invoices; a percentage scales.
+            $pdo->exec("UPDATE contracts SET discount_type='fixed',discount_value=50 WHERE id=" . $contractId);
+            $fixed = generate_recurring_proration_invoice($pdo, $contractId, $serviceId, 155.83, 'Fixed discount', ['net_terms_days' => 14], 'synthetic-fixed-' . $serviceId);
+            self::assertSame(['155.83', '155.83', 'none'], array_values($pdo->query('SELECT subtotal,total,discount_type FROM invoices WHERE id=' . $fixed)->fetch(PDO::FETCH_ASSOC)));
+            $pdo->exec("UPDATE contracts SET discount_type='percent',discount_value=10 WHERE id=" . $contractId);
+            $percent = generate_recurring_proration_invoice($pdo, $contractId, $serviceId, 155.83, 'Percent discount', ['net_terms_days' => 14], 'synthetic-percent-' . $serviceId);
+            self::assertSame('140.25', $pdo->query('SELECT total FROM invoices WHERE id=' . $percent)->fetchColumn());
+            $pdo->exec("UPDATE invoices SET status='void' WHERE id IN ($fixed,$percent)");
 
             try {
                 pa_recurring_upgrade_proration($pdo, $service, $upgrade, '2026-11-20');

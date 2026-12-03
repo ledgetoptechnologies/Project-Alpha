@@ -37,14 +37,18 @@ try {
     $scheduledChange = null;
     if (in_array($action, ['approve_change','cancel_change'], true)) {
         $scheduledChange = pa_recurring_service_change_action($pdo, $service, (int)($_POST['change_id'] ?? 0), $action);
-        if ($action === 'approve_change' && ($appConfig['recurring_proration_policy'] ?? 'immediate_upgrade') === 'immediate_upgrade') {
-            $proration = pa_recurring_upgrade_proration($pdo, $service, json_decode($scheduledChange['new_values'], true, 32, JSON_THROW_ON_ERROR), date('Y-m-d'));
-            if ($proration !== null) {
-                $prorationInvoiceId = generate_recurring_proration_invoice($pdo, $contractId, $serviceId, (float)$proration['amount'], $proration['description'], $appConfig, hash('sha256', 'recurring-proration-change:' . (int)$scheduledChange['id']));
-                pa_recurring_record_proration_coverage($pdo, $service, (int)$prorationInvoiceId, $proration['amount'], $proration['start'], $proration['end']);
+        $actor = (int)($_SESSION['user']['id'] ?? 0) ?: null;
+        if ($action === 'approve_change') {
+            // A typed amount at approval wins over the one stored with the change; blank keeps it.
+            $prorationInvoiceId = pa_recurring_bill_change_proration($pdo, $service, $scheduledChange, $appConfig, pa_recurring_proration_override((string)($_POST['proration_amount'] ?? '')), date('Y-m-d'));
+            if ($prorationInvoiceId !== null && $prorationInvoiceId !== (int)($scheduledChange['proration_invoice_id'] ?? 0)) {
+                $billed = $pdo->prepare('SELECT subtotal FROM invoices WHERE id=?');
+                $billed->execute([$prorationInvoiceId]);
                 pa_recurring_service_record_amendment($pdo, $contractId, $serviceId, 'proration', 'approved', date('Y-m-d'), 'Prorated charge created for ' . (string)$service['name'], null,
-                    ['invoice_id' => $prorationInvoiceId, 'subtotal' => $proration['amount']], $scheduledChange['signed_document_path'] ?? null, (int)($_SESSION['user']['id'] ?? 0) ?: null);
+                    ['invoice_id' => $prorationInvoiceId, 'subtotal' => (string)$billed->fetchColumn()], $scheduledChange['signed_document_path'] ?? null, $actor);
             }
+        } else {
+            pa_recurring_undo_change_proration($pdo, $scheduledChange, $appConfig, $actor);
         }
         $type = 'service_updated';
         $approval = $action === 'approve_change' ? 'approved' : 'rejected';
@@ -64,6 +68,11 @@ try {
         $pdo->prepare('UPDATE contract_recurring_services SET status="active" WHERE id=?')->execute([$serviceId]);
         $type = 'service_resumed';
     } else {
+        $open = $pdo->prepare("SELECT * FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved') FOR UPDATE");
+        $open->execute([$serviceId]);
+        foreach ($open->fetchAll(PDO::FETCH_ASSOC) as $openChange) {
+            pa_recurring_undo_change_proration($pdo, $openChange, $appConfig, (int)($_SESSION['user']['id'] ?? 0) ?: null);
+        }
         $pdo->prepare("UPDATE contract_recurring_service_changes SET state='cancelled' WHERE recurring_service_id=? AND state IN ('pending','approved')")->execute([$serviceId]);
         $pdo->prepare('UPDATE contract_recurring_services SET status="ended",effective_until=COALESCE(effective_until,CURDATE()),next_invoice_date=NULL WHERE id=?')->execute([$serviceId]);
         $type = 'service_ended';
