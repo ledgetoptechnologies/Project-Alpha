@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/quote/long-term-quote-print.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -36,17 +37,8 @@ $fromAddress = implode("\n", document_sender_lines($documentSender));
 $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
 
-// Resolve terms
-$termsText = '';
-if (!empty($quote['project_code'])) {
-  try {
-    $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-    $pm->execute([$quote['project_code']]);
-    $pt = (string)$pm->fetchColumn();
-    if (trim($pt) !== '') { $termsText = trim($pt); }
-  } catch (Throwable $e) { /* ignore */ }
-}
-if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
+$termsText = pa_terms_document_text($pdo, $appConfig, 'quote', $quote);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'quote', $quote, $termsText);
 
 // Calculate billing display
 $billingInterval = $quote['billing_interval_count'] . ' ' . ucfirst($quote['billing_interval_unit']);

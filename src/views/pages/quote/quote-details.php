@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/quote/quote-details.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -47,19 +48,8 @@ $fromName = $documentSender['name'] ?? '';
 $fromAddress = implode("\n", document_sender_lines($documentSender));
 $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
-// Resolve terms: project-level terms override quote terms override app settings
-$termsText = '';
-if (!empty($quote['project_code'])) {
-  try {
-    $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-    $pm->execute([$quote['project_code']]);
-    $pt = (string)$pm->fetchColumn();
-    if (trim($pt) !== '') { $termsText = trim($pt); }
-  } catch (Throwable $e) { /* ignore */ }
-}
-if ($termsText === '') { $termsText = trim((string)($quote['terms'] ?? '')); }
-if ($termsText === '' && ($quote['quote_type'] ?? '') === 'on_demand') { $termsText = trim((string)($appConfig['on_demand_terms'] ?? '')); }
-if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
+$termsText = pa_terms_document_text($pdo, $appConfig, 'quote', $quote);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'quote', $quote, $termsText);
 // Detect PDF mode for conditional page breaks
 $isPdf = defined('PDF_MODE');
 ?>

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/contract/long-term-contract-print.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -78,18 +79,8 @@ $fromAddress = implode("\n", document_sender_lines($documentSender));
 $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
 
-// Resolve terms
-$termsText = '';
-if (!empty($contract['project_code'])) {
-  try {
-    $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-    $pm->execute([$contract['project_code']]);
-    $pt = (string)$pm->fetchColumn();
-    if (trim($pt) !== '') { $termsText = trim($pt); }
-  } catch (Throwable $e) { /* ignore */ }
-}
-if ($termsText === '') { $termsText = trim((string)($contract['terms'] ?? '')); }
-if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
+$termsText = pa_terms_document_text($pdo, $appConfig, 'contract', $contract);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'contract', $contract, $termsText);
 
 // Calculate billing display
 $billingInterval = $contract['billing_interval_count'] . ' ' . ucfirst($contract['billing_interval_unit']);

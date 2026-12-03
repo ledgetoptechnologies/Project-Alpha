@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/invoice-print.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -53,15 +54,13 @@ $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
 // Load project notes if available and resolve terms fallback
 $projectNotes = null;
-$termsText = '';
 if (!empty($inv['project_code'])) {
   try {
-    $pm = $pdo->prepare('SELECT notes, terms FROM project_meta WHERE project_code=?');
+    $pm = $pdo->prepare('SELECT notes FROM project_meta WHERE project_code=?');
     $pm->execute([$inv['project_code']]);
     $row = $pm->fetch(PDO::FETCH_ASSOC);
     if ($row) {
       if (!empty($row['notes'])) { $projectNotes = $row['notes']; }
-      if (!empty($row['terms'])) { $termsText = trim((string)$row['terms']); }
     }
   } catch (Throwable $e) {
     // Fallback for older schemas without 'terms'
@@ -73,8 +72,8 @@ if (!empty($inv['project_code'])) {
     } catch (Throwable $e2) { /* ignore */ }
   }
 }
-if ($termsText === '') { $termsText = trim((string)($inv['terms'] ?? '')); }
-if ($termsText === '' && ($inv['invoice_type'] ?? '') === 'on_demand') { $termsText = trim((string)($appConfig['on_demand_terms'] ?? '')); }
+$termsText = pa_terms_document_text($pdo, $appConfig, 'invoice', $inv);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'invoice', $inv, $termsText);
 // Compute outstanding balance
 $total = (float) ($inv['total'] ?? 0);
 $paid = (float) ($inv['amount_paid'] ?? 0);
@@ -84,7 +83,6 @@ if ($invoiceCollectionMode === '') {
   $invoiceCollectionMode = 'direct';
 }
 
-if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
 $paymentTermsSummary = invoice_payment_terms_text($inv, $appConfig);
 $showInvoiceDueDate = !array_key_exists('invoice_show_due_date', $appConfig) || !empty($appConfig['invoice_show_due_date']);
 $showInvoiceTerms = !array_key_exists('invoice_show_terms', $appConfig) || !empty($appConfig['invoice_show_terms']);

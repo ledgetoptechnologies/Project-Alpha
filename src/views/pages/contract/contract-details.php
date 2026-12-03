@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/contract-print.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -48,25 +49,8 @@ $fromName = $documentSender['name'] ?? '';
 $fromAddress = implode("\n", document_sender_lines($documentSender));
 $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
-// Resolve terms: project-level terms override contract terms override app settings
-$termsText = '';
-if (!empty($contract['project_code'])) {
-  try {
-    $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-    $pm->execute([$contract['project_code']]);
-    $pt = (string)$pm->fetchColumn();
-    if (trim($pt) !== '') {
-      $termsText = trim($pt);
-    }
-  } catch (Throwable $e) { /* ignore */
-  }
-}
-if ($termsText === '') {
-  $termsText = trim((string)($contract['terms'] ?? ''));
-}
-if ($termsText === '') {
-  $termsText = trim((string)($appConfig['terms'] ?? ''));
-}
+$termsText = pa_terms_document_text($pdo, $appConfig, 'contract', $contract);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'contract', $contract, $termsText);
 ?>
 <section>
   <?php require_once __DIR__ . '/../../components/document_chain.php'; doc_chain_render($pdo, 'contract', $id); ?>
