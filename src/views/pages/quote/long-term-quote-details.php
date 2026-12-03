@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/quote/long-term-quote-print.php
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../utils/document_recipient.php';
@@ -22,9 +23,9 @@ $pricingSnapshot=(int)($quote['organization_id']??0)>0?pricing_document_snapshot
 // Get items if fixed_total pricing
 $items = [];
 if ($quote['pricing_type'] === 'fixed_total') {
-    $itemsQuery = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total, billing_unit FROM quote_items WHERE quote_id=?');
+    $itemsQuery = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total, billing_unit FROM quote_items WHERE quote_id=? ORDER BY sort_order, id');
     $itemsQuery->execute([$id]);
-    $items = $itemsQuery->fetchAll();
+    $items = invoice_items_in_display_order($itemsQuery->fetchAll(PDO::FETCH_ASSOC));
 }
 $isHourlyBilling = ($quote['billing_mode'] ?? 'fixed') === 'hourly';
 
@@ -313,8 +314,8 @@ $isOngoing = empty($quote['end_date']);
             <th style="padding:10px">Line Total</th>
           </tr>
           <?php foreach ($items as $it): ?>
-          <tr style="border-top:1px solid #f3f4f6">
-            <td style="padding:10px"><?php echo htmlspecialchars($it['description']); ?></td>
+          <tr style="<?php echo document_item_row_style($it); ?>">
+            <td style="padding:10px"><div style="<?php echo document_item_name_style($it); ?>"><?php if (($it['item'] ?? '') !== ''): ?><strong><?php echo htmlspecialchars($it['item']); ?></strong><br><?php endif; ?><?php echo htmlspecialchars($it['description'] ?? ''); ?></div></td>
             <td style="padding:10px"><?php echo number_format($it['quantity'],2); ?></td>
             <td style="padding:10px">$<?php echo number_format($it['unit_price'],2); ?></td>
             <td style="padding:10px">$<?php echo number_format($it['line_total'],2); ?></td>

@@ -1,7 +1,6 @@
 // New quote or contract (document/new): kind of work, schedule, line items and totals.
 // Invoices use invoices-create-logic.js; both share the kind cards handled here.
 
-var itemCounter = 0;
 var signatureCount = 0;
 var MAX_SIGNATURES = 5;
 var DOC_NEW_KIND_KEYS = { regular: 'one_time', long_term: 'recurring', on_demand: 'as_needed' };
@@ -22,28 +21,7 @@ function docNewType() {
 function addItem(item, desc, qty, price, billingUnit) {
     var list = document.getElementById('items');
     if (!list) return;
-    var n = itemCounter++;
-    var unit = ['each', 'hour', 'mile'].indexOf(billingUnit) >= 0 ? billingUnit : 'each';
-    var row = document.createElement('div');
-    row.className = 'doc-new-item';
-    row.innerHTML =
-        '<input id="item_' + n + '" class="input" required placeholder="Item name..." name="item[]" value="' + docNewEscape(item || '') + '" data-item-autocomplete data-description-field="desc_' + n + '" data-price-field="price_' + n + '" aria-label="Item">' +
-        '<textarea id="desc_' + n + '" class="input" placeholder="Description (optional)" name="item_desc[]" rows="1" aria-label="Description">' + docNewEscape(desc || '') + '</textarea>' +
-        '<input class="input qty-input" required type="number" step="0.01" min="0" name="item_qty[]" value="' + docNewEscape(qty == null ? 1 : qty) + '" aria-label="Quantity">' +
-        '<input id="price_' + n + '" class="input" required type="number" step="0.01" min="0" name="item_price[]" value="' + docNewEscape(price == null ? 0 : price) + '" aria-label="Unit price">' +
-        '<select class="input" name="item_billing_unit[]" aria-label="Billing unit">' +
-        ['each', 'hour', 'mile'].map(function (u) {
-            return '<option value="' + u + '"' + (u === unit ? ' selected' : '') + '>' + { each: 'Each', hour: 'Hours', mile: 'Miles' }[u] + '</option>';
-        }).join('') +
-        '</select>' +
-        '<button type="button" class="btn btn-sm" data-remove-item>Remove</button>';
-    list.appendChild(row);
-    if (window.ItemAutocomplete) {
-        new ItemAutocomplete(document.getElementById('item_' + n), {
-            descriptionField: document.getElementById('desc_' + n),
-            priceField: document.getElementById('price_' + n)
-        });
-    }
+    DocumentItemEditor.addRow(list, { item: item, desc: desc, qty: qty, price: price, unit: billingUnit });
     setItemsRequired(!(document.getElementById('itemsCard') || {}).hidden);
     updateHourlyModeUI();
     recalc();
@@ -354,7 +332,6 @@ function renumberSignatures() {
     var form = document.getElementById('docNewForm');
     if (!form || form.dataset.ready) return;
     form.dataset.ready = '1';
-    itemCounter = 0;
     signatureCount = 0;
 
     form.addEventListener('change', function (event) {
@@ -369,7 +346,6 @@ function renumberSignatures() {
     form.addEventListener('input', recalc);
     form.addEventListener('click', function (event) {
         var target = event.target;
-        if (target.closest('[data-remove-item]')) { target.closest('.doc-new-item').remove(); recalc(); }
         if (target.closest('[data-remove-signature]')) { target.closest('.doc-new-signature').remove(); renumberSignatures(); }
     });
     form.addEventListener('submit', function (event) {

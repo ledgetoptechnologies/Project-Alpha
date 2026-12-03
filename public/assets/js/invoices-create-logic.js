@@ -1,108 +1,22 @@
 function money(n) { return '$' + (Number(n) || 0).toFixed(2) }
-var itemCounterInv = 0;
-function escapeInvoiceItem(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[character]);
-}
 function addItemInv(item = '', desc = '', qty = 1, price = 0, timeEntryId = null, billingUnit = 'each', mileageAllocationId = null, parentRow = null) {
-    var wrap = document.createElement('div');
-    var rowIndex = document.querySelectorAll('#itemsInv > div').length;
-    var itemId = 'itemInv_' + (itemCounterInv++);
-    wrap.className = 'invoice-item-editor__row';
-    wrap.dataset.itemKey = itemId;
-    wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', parentRow ? 'Invoice sub-item' : 'Invoice item');
-    if (parentRow) {
-        wrap.dataset.parentKey = parentRow.dataset.itemKey;
-    }
-    var descId = 'descInv_' + itemCounterInv;
-    var priceId = 'priceInv_' + itemCounterInv;
-    const lineTotalId = 'lineTotalInv_' + itemCounterInv;
     var teIds = Array.isArray(timeEntryId) ? timeEntryId : (timeEntryId ? [timeEntryId] : []);
     var mileageIds = Array.isArray(mileageAllocationId) ? mileageAllocationId : (mileageAllocationId ? [mileageAllocationId] : []);
-    var teInput = teIds.map(id => `<input type="hidden" name="time_entry_ids[${rowIndex}][]" value="${id}">`).join('');
-    var mileageInput = mileageIds.map(id => `<input type="hidden" name="mileage_allocation_ids[${rowIndex}][]" value="${id}">`).join('');
-    var selectedUnit = ['each', 'hour', 'mile'].includes(billingUnit) ? billingUnit : 'each';
-    wrap.innerHTML = teInput + mileageInput + `
-    <input type="hidden" name="item_key[]" value="${itemId}">
-    <input type="hidden" name="item_parent_key[]" value="${wrap.dataset.parentKey || ''}">
-    <div class="invoice-item-editor__field invoice-item-editor__name">
-      <label for="${itemId}">${parentRow ? 'Sub-item' : 'Item'}</label>
-      <input id="${itemId}" required placeholder="${parentRow ? 'e.g. Additional acres' : 'e.g. 2D Map'}" name="item[]" value="${escapeInvoiceItem(item)}" oninput="recalcInv()" data-item-autocomplete data-description-field="${descId}" data-price-field="${priceId}">
-    </div>
-    <label class="invoice-item-editor__field">
-      <span>Quantity</span>
-      <input required type="number" step="0.01" ${teIds.length === 0 && mileageIds.length === 0 ? 'min="0"' : ''} name="item_qty[]" class="qty-input" value="${escapeInvoiceItem(qty)}" oninput="recalcInv()">
-    </label>
-    <label class="invoice-item-editor__field">
-      <span>Unit price</span>
-      <input id="${priceId}" required type="number" step="0.01" min="0" name="item_price[]" value="${escapeInvoiceItem(price)}" oninput="recalcInv()">
-    </label>
-    <label class="invoice-item-editor__field">
-      <span>Billing unit</span>
-      <select name="item_billing_unit[]">
-        <option value="each" ${selectedUnit === 'each' ? 'selected' : ''}>Each</option>
-        <option value="hour" ${selectedUnit === 'hour' ? 'selected' : ''}>Hours</option>
-        <option value="mile" ${selectedUnit === 'mile' ? 'selected' : ''}>Miles</option>
-      </select>
-    </label>
-    <div class="invoice-item-editor__field invoice-item-editor__total">
-      <span>Line total</span>
-      <output id="${lineTotalId}" aria-label="Line total">${money(Number(qty) * Number(price))}</output>
-    </div>
-    <label class="invoice-item-editor__field invoice-item-editor__description">
-      <span>Description <span class="invoice-item-editor__optional">(optional)</span></span>
-      <textarea id="${descId}" rows="2" name="item_desc[]">${escapeInvoiceItem(desc)}</textarea>
-    </label>
-    <div class="invoice-item-editor__actions">
-      ${parentRow ? '' : '<button type="button" data-add-sub-item class="btn btn-sm">+ Add sub-item</button>'}
-      <button type="button" data-remove-item class="btn btn-sm invoice-item-editor__remove" aria-label="${parentRow ? 'Remove sub-item' : 'Remove item'}">Remove</button>
-    </div>
-  `;
-    const container = document.getElementById('itemsInv');
-    let followingRow = parentRow ? parentRow.nextElementSibling : null;
-    while (followingRow && followingRow.dataset.parentKey === parentRow.dataset.itemKey) {
-        followingRow = followingRow.nextElementSibling;
-    }
-    container.insertBefore(wrap, followingRow);
-    wrap.querySelector('[data-add-sub-item]')?.addEventListener('click', () => {
-        addItemInv('', '', 1, 0, null, 'each', null, wrap).focus();
+    // The [0] index is a placeholder; submit renumbers these to the row's position.
+    var extraHtml = teIds.map(id => `<input type="hidden" name="time_entry_ids[0][]" value="${Number(id)}">`).join('')
+        + mileageIds.map(id => `<input type="hidden" name="mileage_allocation_ids[0][]" value="${Number(id)}">`).join('');
+    var row = DocumentItemEditor.addRow(document.getElementById('itemsInv'), {
+        item: item, desc: desc, qty: qty, price: price, unit: billingUnit, parentRow: parentRow,
+        extraHtml: extraHtml, allowNegativeQty: teIds.length > 0 || mileageIds.length > 0, label: 'Invoice'
     });
-    wrap.querySelector('[data-remove-item]').addEventListener('click', () => {
-        const children = Array.from(container.children).filter(row => row.dataset.parentKey === itemId);
-        if (children.length && !window.confirm('Remove this item and its sub-items?')) return;
-        children.forEach(row => row.remove());
-        wrap.remove();
-        recalcInv();
-    });
-
-    // Re-initialize autocomplete for the new item input
-    if (window.ItemAutocomplete) {
-        const input = document.getElementById(itemId);
-        const descField = document.getElementById(descId);
-        const priceField = document.getElementById(priceId);
-        input._itemAutocomplete = new ItemAutocomplete(input, {
-            descriptionField: descField,
-            priceField: priceField
-        });
-    }
-
-    recalcInv();
-    return document.getElementById(itemId);
+    return row.querySelector('[name="item[]"]');
 }
 
 function recalcInv() {
-    var qtys = Array.from(document.querySelectorAll('[name=\"item_qty[]\"]')).map(e => parseFloat(e.value) || 0);
-    var prices = Array.from(document.querySelectorAll('[name=\"item_price[]\"]')).map(e => parseFloat(e.value) || 0);
+    var qtys = Array.from(document.querySelectorAll('[name="item_qty[]"]')).map(e => parseFloat(e.value) || 0);
+    var prices = Array.from(document.querySelectorAll('[name="item_price[]"]')).map(e => parseFloat(e.value) || 0);
     let subtotal = 0;
-    const rows = document.querySelectorAll('#itemsInv > div');
-    for (let index = 0; index < qtys.length; index++) {
-        const lineTotal = qtys[index] * prices[index];
-        subtotal += lineTotal;
-        const output = rows[index]?.querySelector('output');
-        if (output) output.textContent = money(lineTotal);
-    }
+    for (let index = 0; index < qtys.length; index++) subtotal += qtys[index] * prices[index];
     var dtype = document.getElementById('discountTypeInv').value;
     var dval = parseFloat(document.getElementById('discountValueInv').value) || 0;
     var taxp = parseFloat(document.getElementById('taxPercentInv').value) || 0;
@@ -116,7 +30,7 @@ function recalcInv() {
     document.getElementById('totalValInv').textContent = money(total);
 }
 
-['discountTypeInv', 'discountValueInv', 'taxPercentInv'].forEach(id => document.getElementById(id).addEventListener('input', recalcInv));
+['itemsInv', 'discountTypeInv', 'discountValueInv', 'taxPercentInv'].forEach(id => document.getElementById(id).addEventListener('input', recalcInv));
 addItemInv();
 
 // Client typeahead for invoice

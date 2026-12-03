@@ -309,7 +309,7 @@ if (!empty($inv['contract_id'])) {
             <tbody>
               <?php foreach ($contractItems as $it): ?>
                 <tr style="border-bottom:1px solid #e5e7eb">
-                  <td style="padding:8px;font-weight:600<?php if (!empty($it['parent_item_id'])) echo ';padding-left:1.75rem'; ?>"><?php echo htmlspecialchars($it['item'] ?? ''); ?></td>
+                  <td style="padding:8px;font-weight:600"><div style="<?php echo document_item_name_style($it); ?>"><?php echo htmlspecialchars($it['item'] ?? ''); ?></div></td>
                   <td style="padding:8px;color:#6b7280;font-size:13px"><?php echo htmlspecialchars($it['description'] ?? ''); ?></td>
                   <td style="padding:8px;text-align:right"><?php echo htmlspecialchars(number_format((float)$it['quantity'], 2)); ?></td>
                   <td style="padding:8px;text-align:right">$<?php echo htmlspecialchars(number_format((float)$it['unit_price'], 2)); ?></td>

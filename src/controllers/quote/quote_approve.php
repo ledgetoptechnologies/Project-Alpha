@@ -1,6 +1,7 @@
 <?php
 // src/controllers/quote_approve.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../utils/document_recurring_rate.php';
 require_once __DIR__ . '/../../utils/project_id.php';
 require_once __DIR__ . '/../../utils/project_billing.php';
@@ -42,7 +43,7 @@ try {
   $quoteOrgId = pa_document_effective_organization_id($pdo, 'quote', $id);
 
   if ($quote['status'] !== 'pending') throw new Exception('Quote not pending');
-  $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=?');
+  $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? ORDER BY id');
   $items->execute([$id]);
   $qitems = $items->fetchAll(PDO::FETCH_ASSOC);
 
@@ -120,8 +121,10 @@ try {
 
       if (!empty($qitems)) {
         $ci = $pdo->prepare('INSERT INTO contract_items (contract_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        $saved = [];
         foreach ($qitems as $it) {
           $ci->execute([$contract_id,$it['item_library_id']??null,$it['item']??($it['description']??'Item'),$it['description'],$it['quantity'],$it['unit_price'],$it['line_total'],$it['billing_unit']??($billingMode==='hourly'?'hour':'each'),(int)($it['is_travel']??0),$it['pricing_status']??'standard',$it['catalog_snapshot']??null]);
+          document_item_track($pdo, 'contract_items', (int)$pdo->lastInsertId(), document_item_copy_keys($it), $saved);
         }
       }
 
@@ -140,8 +143,10 @@ try {
       $pdo->prepare('UPDATE contracts SET job_id=?,service_location_id=? WHERE id=?')->execute([$jobId, $serviceLocationId, $contract_id]);
 
       $ci = $pdo->prepare('INSERT INTO contract_items (contract_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      $saved = [];
       foreach ($qitems as $it) {
         $ci->execute([$contract_id,$it['item_library_id']??null,$it['item']??($it['description']??'Item'),$it['description'],$it['quantity'],$it['unit_price'],$it['line_total'],$it['billing_unit']??($billingMode==='hourly'?'hour':'each'),(int)($it['is_travel']??0),$it['pricing_status']??'standard',$it['catalog_snapshot']??null]);
+        document_item_track($pdo, 'contract_items', (int)$pdo->lastInsertId(), document_item_copy_keys($it), $saved);
       }
 
       $cMax = (int)$pdo->query('SELECT COALESCE(MAX(doc_number),0) FROM contracts WHERE contract_type = "regular"')->fetchColumn();
@@ -160,9 +165,11 @@ try {
       $pdo->prepare('UPDATE invoices SET job_id=?,service_location_id=? WHERE id=?')->execute([$jobId, $serviceLocationId, $invoice_id]);
 
       $ii = $pdo->prepare('INSERT INTO invoice_items (invoice_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      $saved = [];
       foreach ($qitems as $it) {
         if(($it['pricing_status']??'standard')!=='standard')continue;
         $ii->execute([$invoice_id,$it['item_library_id']??null,$it['item']??($it['description']??'Item'),$it['description'],$it['quantity'],$it['unit_price'],$it['line_total'],$it['billing_unit']??($billingMode==='hourly'?'hour':'each'),(int)($it['is_travel']??0),$it['pricing_status']??'standard',$it['catalog_snapshot']??null]);
+        document_item_track($pdo, 'invoice_items', (int)$pdo->lastInsertId(), document_item_copy_keys($it), $saved);
       }
 
       $iMax = (int)$pdo->query('SELECT COALESCE(MAX(doc_number),0) FROM invoices WHERE invoice_type = "regular"')->fetchColumn();

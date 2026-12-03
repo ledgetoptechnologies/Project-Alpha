@@ -2,6 +2,7 @@
 // src/controllers/contract/on_demand_invoice_generate.php
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../utils/project_billing.php';
 require_once __DIR__ . '/../../utils/invoice_numbers.php';
 require_once __DIR__ . '/../../utils/invoice_lifecycle.php';
@@ -164,12 +165,13 @@ try {
     $pdo->prepare('UPDATE invoices SET doc_number=? WHERE id=?')->execute([$docNumber, $invoiceId]);
     
     // Add invoice items. Preserve itemized contracts; flat contracts get one line.
-    $contractItemsStmt = $pdo->prepare('SELECT item_library_id,item,description,quantity,unit_price,line_total,billing_unit,catalog_snapshot FROM contract_items WHERE contract_id=? ORDER BY sort_order,id');
+    $contractItemsStmt = $pdo->prepare('SELECT id,parent_item_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,catalog_snapshot FROM contract_items WHERE contract_id=? ORDER BY sort_order,id');
     $contractItemsStmt->execute([$contract_id]);
-    $contractItems = $contractItemsStmt->fetchAll(PDO::FETCH_ASSOC);
+    $contractItems = invoice_items_in_display_order($contractItemsStmt->fetchAll(PDO::FETCH_ASSOC));
 
     if (!empty($contractItems)) {
         $insertItem = $pdo->prepare('INSERT INTO invoice_items (invoice_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?)');
+        $saved = [];
         foreach ($contractItems as $item) {
             $insertItem->execute([
                 $invoiceId,
@@ -182,6 +184,7 @@ try {
                 $item['billing_unit'] ?? ($billingMode === 'hourly' ? 'hour' : 'each'),
                 $item['catalog_snapshot']??null,
             ]);
+            document_item_track($pdo, 'invoice_items', (int)$pdo->lastInsertId(), document_item_copy_keys($item), $saved);
         }
     } else {
         $description = 'On-demand service fee';

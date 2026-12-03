@@ -1,5 +1,6 @@
 <?php
 // src/controllers/contract/long_term_contracts_create.php
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../utils/document_new.php';
 require_once __DIR__ . '/../../utils/document_recurring_rate.php';
@@ -130,7 +131,7 @@ if ($pricing_type === 'fixed_total') {
         $subtotal += $line; 
         $requestedUnit = (string)($billingUnits[$i] ?? 'each');
         $unit = $billing_mode === 'hourly' ? 'hour' : catalog_document_unit($requestedUnit);
-        $items[] = ['i'=>$itm, 'd'=>$d, 'q'=>$q, 'p'=>$p, 't'=>$line, 'u'=>$unit,'catalog_id'=>max(0,(int)($catalogIds[$i]??0))];
+        $items[] = ['i'=>$itm, 'd'=>$d, 'q'=>$q, 'p'=>$p, 't'=>$line, 'u'=>$unit,'catalog_id'=>max(0,(int)($catalogIds[$i]??0))] + document_item_keys($i);
     }
     if(!$items){
         header('Location: ' . $newDocumentUrl . '&error=Add%20at%20least%20one%20item%20for%20fixed%20total%20pricing');
@@ -217,9 +218,11 @@ try{
     // Save items if fixed_total pricing
     if ($pricing_type === 'fixed_total' && $items) {
         $ins = $pdo->prepare('INSERT INTO contract_items (contract_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?)');
+        $saved = [];
         foreach($items as $it){
             $catalog=catalog_document_snapshot($pdo,(int)($it['catalog_id']??0),$it);
             $ins->execute([$contract_id,$catalog['item_library_id'],$it['i'],$it['d'],$it['q'],$it['p'],$it['t'],$it['u'],$catalog['catalog_snapshot']]);
+            document_item_track($pdo,'contract_items',(int)$pdo->lastInsertId(),$it,$saved);
         }
     }
     if($travelItem)$pdo->prepare('INSERT INTO contract_items (contract_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status) VALUES (?,?,?,?,?,?,?,1,?)')->execute([$contract_id,$travelItem['item'],$travelItem['description'],$travelItem['quantity'],$travelItem['unit_price'],$travelItem['line_total'],$travelItem['billing_unit'],$travelItem['pricing_status']]);

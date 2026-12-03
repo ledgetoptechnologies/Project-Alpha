@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/quote/quote-details.php
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../utils/document_recipient.php';
@@ -35,9 +36,10 @@ if ($quoteType === 'long_term') {
     $quoteTypeLabel = 'On-Demand Quote';
     $approveConfirm = 'Approve this on-demand quote and generate contract?';
 }
-$items = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total, billing_unit FROM quote_items WHERE quote_id=?');
+$items = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total, billing_unit FROM quote_items WHERE quote_id=? ORDER BY sort_order, id');
 $items->execute([$id]);
-$items = $items->fetchAll();
+$items = invoice_items_in_display_order($items->fetchAll(PDO::FETCH_ASSOC));
+$itemAlignment = array_filter(array_column($items, 'parent_item_id')) ? 'left' : 'center';
 $isHourlyBilling = ($quote['billing_mode'] ?? 'fixed') === 'hourly';
 require_once __DIR__ . '/../../../utils/format.php';
 $documentSender = document_sender_for_document($pdo, $appConfig, $quote);
@@ -406,7 +408,7 @@ $isPdf = defined('PDF_MODE');
   <table style="width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(11,18,32,0.06)">
     <thead>
       <tr style="text-align:left;border-bottom:1px solid #eee">
-        <th style="padding:10px;width:25%;vertical-align:top;text-align:center">Item</th>
+        <th style="padding:10px;width:25%;vertical-align:top;text-align:<?php echo $itemAlignment; ?>">Item</th>
         <th style="padding:10px;width:35%;vertical-align:top">Description</th>
         <th style="padding:10px;width:10%;text-align:right;vertical-align:top"><?php echo $isHourlyBilling ? 'Est. Hours' : 'Qty'; ?></th>
         <th style="padding:10px;width:15%;text-align:right;vertical-align:top"><?php echo $isHourlyBilling ? 'Hourly Rate' : 'Unit Price'; ?></th>
@@ -415,8 +417,8 @@ $isPdf = defined('PDF_MODE');
     </thead>
     <tbody>
       <?php foreach ($items as $it): ?>
-      <tr style="border-top:1px solid #f3f4f6">
-        <td style="padding:10px;font-weight:600;vertical-align:top;text-align:center"><?php echo htmlspecialchars($it['item'] ?? ''); ?></td>
+      <tr style="<?php echo document_item_row_style($it); ?>">
+        <td style="padding:10px;font-weight:600;vertical-align:top;text-align:<?php echo $itemAlignment; ?>"><div style="<?php echo document_item_name_style($it); ?>"><?php echo htmlspecialchars($it['item'] ?? ''); ?></div></td>
         <td style="padding:10px;color:#6b7280;font-size:13px;vertical-align:top"><?php echo htmlspecialchars($it['description'] ?? ''); ?></td>
         <td style="padding:10px;text-align:right;vertical-align:top"><?php echo number_format($it['quantity'],2); ?></td>
         <td style="padding:10px;text-align:right;vertical-align:top">$<?php echo number_format($it['unit_price'],2); ?></td>
