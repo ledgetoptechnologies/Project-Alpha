@@ -5,6 +5,8 @@ declare(strict_types=1);
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+require_once dirname(__DIR__, 2) . '/src/utils/invoice_item_hierarchy.php';
+
 final class DocumentItemLibraryTotalsTest extends TestCase
 {
     public function testSharedAutocompleteNotifiesThePriceCalculatorWithoutClearingTheCatalogId(): void

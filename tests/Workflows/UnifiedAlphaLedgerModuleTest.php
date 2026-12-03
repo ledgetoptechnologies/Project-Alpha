@@ -93,7 +93,7 @@ final class UnifiedAlphaLedgerModuleTest extends TestCase
         self::assertStringContainsString('mileage_allocation_ids', $invoiceCreate);
         self::assertStringContainsString('client_id=? AND billed=0', $invoiceCreate);
         self::assertStringContainsString('financial/mileage-unbilled', $invoiceScript);
-        self::assertStringContainsString("['each', 'hour', 'mile'].includes(billingUnit)", $invoiceScript);
+        self::assertStringContainsString("mile: 'Miles'", (string)file_get_contents($this->root . '/public/assets/js/document-item-editor.js'));
         self::assertStringContainsString('mileage_allocation_ids[${index}][]', $invoiceScript);
     }
 
