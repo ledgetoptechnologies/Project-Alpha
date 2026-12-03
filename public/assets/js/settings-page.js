@@ -142,6 +142,24 @@
       cleanupCallbacks.push(function () { search.removeEventListener('input', filterCards); });
     }
 
+    var navSearch = shell.querySelector('[data-settings-nav-search]');
+    function filterNavigation() {
+      var terms = navSearch.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      shell.querySelectorAll('[data-settings-nav-group]').forEach(function (group) {
+        var shown = 0;
+        group.querySelectorAll('[data-settings-nav-text]').forEach(function (row) {
+          var text = row.getAttribute('data-settings-nav-text') || '';
+          row.hidden = !terms.every(function (term) { return text.indexOf(term) !== -1; });
+          if (!row.hidden) shown += 1;
+        });
+        group.hidden = shown === 0;
+      });
+    }
+    if (navSearch) {
+      navSearch.addEventListener('input', filterNavigation);
+      cleanupCallbacks.push(function () { navSearch.removeEventListener('input', filterNavigation); });
+    }
+
     var trackedForms = Array.prototype.slice.call(shell.querySelectorAll('form')).filter(isTrackableForm);
     var allowNavigation = false;
 

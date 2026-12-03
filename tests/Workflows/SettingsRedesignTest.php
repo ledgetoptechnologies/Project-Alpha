@@ -54,10 +54,9 @@ final class SettingsRedesignTest extends TestCase
 
         self::assertArrayNotHasKey('business', $staffRegistry);
         self::assertArrayHasKey('business', $ownerRegistry);
-        self::assertCount(6, pa_settings_registry());
-        self::assertSame(['account', 'business', 'services', 'workforce', 'billing', 'system'], array_keys(pa_settings_registry()));
+        self::assertSame(['account', 'team', 'business', 'documents', 'billing', 'pricing', 'workforce', 'system'], array_keys(pa_settings_registry()));
         self::assertArrayHasKey('workflow', $staffRegistry['workforce']['items']);
-        self::assertArrayNotHasKey('accounts', $staffRegistry['account']['items']);
+        self::assertArrayNotHasKey('accounts', $staffRegistry['team']['items'] ?? []);
         self::assertArrayNotHasKey('api-keys', $staffRegistry['system']['items']);
     }
 
@@ -280,7 +279,7 @@ final class SettingsRedesignTest extends TestCase
             'staff'
         );
 
-        self::assertArrayNotHasKey('permissions', $registry['account']['items']);
+        self::assertArrayNotHasKey('permissions', $registry['team']['items'] ?? []);
         self::assertArrayNotHasKey('business-units', $registry['account']['items']);
 
         $businessUnits = (string)file_get_contents(dirname(__DIR__, 2) . '/src/views/pages/settings/business-units.php');
@@ -300,5 +299,24 @@ final class SettingsRedesignTest extends TestCase
         ] as $endpoint) {
             self::assertStringContainsString("'{$endpoint}'", $index, "Settings endpoint is not routed: {$endpoint}");
         }
+    }
+
+    public function testDocumentAndBillingSectionsAreGroupedWhereTheyAreLookedFor(): void
+    {
+        $registry = pa_settings_registry();
+        self::assertSame(['documents', 'terms', 'quote-conversion'], array_keys($registry['documents']['items']));
+        self::assertSame(['taxes', 'pricing-adjustments', 'item-library'], array_keys($registry['pricing']['items']));
+        self::assertSame('/?page=settings&tab=workflow#quote-conversion', pa_settings_item_href($registry['documents']['items']['quote-conversion']));
+        self::assertSame('/?page=settings&tab=notifications#recurring-billing', pa_settings_item_href($registry['billing']['items']['recurring-billing']));
+        self::assertNull(pa_settings_find_tab($registry, 'quote-conversion'), 'shortcuts never become tabs of their own');
+
+        $root = dirname(__DIR__, 2);
+        self::assertStringContainsString('id="quote-conversion"', (string)file_get_contents($root . '/src/views/pages/settings/workflow.php'));
+        self::assertStringContainsString('id="recurring-billing"', (string)file_get_contents($root . '/src/views/pages/settings/notifications.php'));
+        $view = (string)file_get_contents($root . '/src/views/pages/settings.php');
+        self::assertStringContainsString("'services' => 'documents'", $view, 'old category links still land');
+        self::assertStringNotContainsString("['description']", $view, 'no blurbs under headers');
+        self::assertStringContainsString('data-settings-nav-search', (string)file_get_contents($root . '/src/views/pages/settings/sidebar.php'));
+        self::assertStringContainsString('filterNavigation', (string)file_get_contents($root . '/public/assets/js/settings-page.js'));
     }
 }

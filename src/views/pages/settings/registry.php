@@ -270,42 +270,49 @@ function pa_settings_registry(): array
         'form_mode' => 'self',
     ];
 
-    // Present the installation as six broad, predictable destinations while
-    // preserving every legacy tab and permission check above.
-    $registry['account']['title'] = 'People & Access';
-    $registry['account']['short_title'] = 'People & Access';
-    $registry['account']['description'] = 'User accounts, roles, permissions, worker profiles, and access boundaries.';
-    $registry['account']['keywords'] .= ' ' . (string)($registry['people']['keywords'] ?? '');
-    $registry['account']['items'] = array_merge($registry['account']['items'], $registry['people']['items']);
-
-    $registry['business']['title'] = 'Business';
-    $registry['business']['short_title'] = 'Business';
-
-    $registry['workforce'] = $registry['work'];
-    $registry['workforce']['title'] = 'Workforce';
-    $registry['workforce']['short_title'] = 'Workforce';
-    $registry['workforce']['marker'] = 'WF';
-
-    $registry['services'] = $registry['sales'];
-    $registry['services']['title'] = 'Services & Documents';
-    $registry['services']['short_title'] = 'Services & Documents';
-    $registry['services']['marker'] = 'SV';
-
-    $registry['system'] = $registry['communications'];
-    $registry['system']['title'] = 'System & Integrations';
-    $registry['system']['short_title'] = 'System & Integrations';
-    $registry['system']['marker'] = 'SI';
-    $registry['system']['description'] = 'Automation, integrations, storage, backups, diagnostics, and API access.';
-    $registry['system']['keywords'] .= ' backups restore logs diagnostics api keys';
-    $registry['system']['items'] = array_merge($registry['system']['items'], $registry['data']['items']);
+    // Eight destinations. Every legacy tab keeps its name, form and save handler;
+    // only its place in the rail changes. Sections that live inside another tab's
+    // form are listed where people look for them, as links to that tab.
+    $items = array_merge(...array_map(static fn (array $category): array => $category['items'], array_values($registry)));
+    $group = static function (string $title, string $marker, string $description, string $keywords, array $keys) use (&$items): array {
+        $picked = [];
+        foreach ($keys as $key) {
+            if (isset($items[$key])) $picked[$key] = $items[$key];
+        }
+        return [
+            'title' => $title,
+            'short_title' => $title,
+            'marker' => $marker,
+            'description' => $description,
+            'keywords' => $keywords,
+            'items' => $picked,
+        ];
+    };
+    $items['quote-conversion'] = [
+        'title' => 'Quote conversion',
+        'description' => 'What an approved quote becomes.',
+        'href' => '/?page=settings&tab=workflow#quote-conversion',
+        'permission' => 'settings.manage',
+        'keywords' => 'quote conversion approve contract invoice',
+    ];
+    $items['recurring-billing'] = [
+        'title' => 'Recurring billing',
+        'description' => 'Recurring invoice generation and contract auto-termination.',
+        'href' => '/?page=settings&tab=notifications#recurring-billing',
+        'permission' => 'settings.manage',
+        'keywords' => 'recurring invoice generation cron schedule auto termination long term contracts',
+    ];
+    $items['system']['title'] = 'Business, brand & email';
 
     $registry = [
-        'account' => $registry['account'],
-        'business' => $registry['business'],
-        'services' => $registry['services'],
-        'workforce' => $registry['workforce'],
-        'billing' => $registry['billing'],
-        'system' => $registry['system'],
+        'account' => $group('Account', 'AS', 'Your profile and sign-in security.', $registry['account']['keywords'], ['profile', 'security']),
+        'team' => $group('Team & access', 'TA', 'Users, roles and worker profiles.', $registry['people']['keywords'], ['accounts', 'permissions', 'business-units']),
+        'business' => $group('Business', 'BP', 'Business details, brand, domain, timezone, routes and outgoing email.', $registry['business']['keywords'], ['system']),
+        'documents' => $group('Documents', 'DO', 'Quotes, contracts, invoices, terms and quote conversion.', 'documents quotes contracts invoices numbering validity signature custom fields terms conditions conversion', ['documents', 'terms', 'quote-conversion']),
+        'billing' => $group('Billing', 'BI', 'Payments, Stripe, surcharges and recurring billing.', 'billing payments autopay stripe surcharge processor imports recurring invoices', ['billing', 'recurring-billing']),
+        'pricing' => $group('Taxes & pricing', 'TP', 'Taxes, pricing adjustments and the Service Library.', 'taxes rates pricing adjustments discounts service library catalog packages', ['taxes', 'pricing-adjustments', 'item-library']),
+        'workforce' => $group('Workforce', 'WF', $registry['work']['description'], $registry['work']['keywords'], ['work-types', 'assignments', 'pay-periods', 'workflow']),
+        'system' => $group('System', 'SI', 'Notifications, storage, integrations, API keys, backups and logs.', $registry['communications']['keywords'] . ' ' . $registry['data']['keywords'], ['notifications', 'links', 'external-ops', 'api-keys', 'directory-management', 'backup', 'logs']),
     ];
 
     if (!pa_workforce_enabled()) {

@@ -23,6 +23,9 @@ if ($requestedTab === 'account') {
   $requestedCategory = 'account';
 }
 
+// Old category keys from earlier layouts land in the group that now holds them.
+$requestedCategory = ['services' => 'documents', 'sales' => 'documents', 'people' => 'team', 'work' => 'workforce', 'communications' => 'system', 'data' => 'system'][$requestedCategory] ?? $requestedCategory;
+
 // Compatibility for the former standalone customization tab.
 if ($requestedTab === 'customization') {
   $requestedTab = 'documents';
@@ -59,9 +62,6 @@ $docTabQuery = isset($_GET['doc_tab']) ? preg_replace('/[^a-z]/i', '', (string)$
         </nav>
       <?php endif; ?>
       <h1><?php echo $showDashboard ? 'Settings' : htmlspecialchars((string)($activeItem['title'] ?? $activeCategory['title'] ?? 'Settings')); ?></h1>
-      <p><?php echo $showDashboard
-        ? 'Find and manage account, business, workflow, document, billing, and system preferences.'
-        : htmlspecialchars((string)($activeItem['description'] ?? $activeCategory['description'] ?? '')); ?></p>
     </div>
     <?php if (!$showDashboard): ?>
       <a class="settings-header-action" href="/?page=settings">Browse all settings</a>
@@ -96,11 +96,6 @@ $docTabQuery = isset($_GET['doc_tab']) ? preg_replace('/[^a-z]/i', '', (string)$
             <a class="btn" href="/?page=settings">Return to settings</a>
           </div>
         <?php elseif ($tab !== '' && $activeItem): ?>
-          <div class="settings-section-heading">
-            <h2><?php echo htmlspecialchars((string)$activeItem['title']); ?></h2>
-            <p><?php echo htmlspecialchars((string)$activeItem['description']); ?></p>
-          </div>
-
           <?php if (($activeItem['form_mode'] ?? 'self') === 'wrapped'): ?>
             <form method="post"
                   action="/?page=settings&amp;tab=<?php echo rawurlencode($tab); ?><?php echo $docTabQuery !== '' ? '&amp;doc_tab=' . rawurlencode($docTabQuery) : ''; ?>"
@@ -143,15 +138,10 @@ $docTabQuery = isset($_GET['doc_tab']) ? preg_replace('/[^a-z]/i', '', (string)$
             </div>
           <?php endif; ?>
         <?php elseif ($activeCategory): ?>
-          <div class="settings-section-heading">
-            <h2><?php echo htmlspecialchars((string)$activeCategory['title']); ?></h2>
-            <p><?php echo htmlspecialchars((string)$activeCategory['description']); ?></p>
-          </div>
           <div class="settings-category-detail-grid">
             <?php foreach ($activeCategory['items'] as $item): ?>
               <a class="settings-detail-link" href="<?php echo htmlspecialchars(pa_settings_item_href($item), ENT_QUOTES, 'UTF-8'); ?>">
                 <strong><?php echo htmlspecialchars((string)$item['title']); ?></strong>
-                <span><?php echo htmlspecialchars((string)$item['description']); ?></span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
               </a>
             <?php endforeach; ?>
