@@ -194,7 +194,7 @@ function loadProjectsForClientInv(clientId) {
                     option.textContent = project.name + ' (' + project.status.replace('_', ' ') + ')';
                     projectSelect.appendChild(option);
                 });
-                projectSection.style.display = 'block';
+                projectSection.style.display = '';
             } else {
                 projectSelect.value = '';
                 projectSection.style.display = 'none';

@@ -248,6 +248,7 @@ function loadProjectsForClient(clientId) {
         section.style.display = 'none';
         return Promise.resolve();
     }
+    // Only clients (or their organization) already on a project get the picker.
     return fetch('/?page=projects-search&client_id=' + encodeURIComponent(clientId))
         .then(function (r) { return r.json(); })
         .then(function (projects) {
@@ -257,9 +258,9 @@ function loadProjectsForClient(clientId) {
                 option.textContent = project.name + ' (' + String(project.status).replace('_', ' ') + ')';
                 select.appendChild(option);
             });
+            section.style.display = select.options.length > 1 ? '' : 'none';
         })
-        .catch(function () {})
-        .then(function () { section.style.display = ''; });
+        .catch(function () { section.style.display = 'none'; });
 }
 
 function createProjectForClient() {

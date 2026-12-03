@@ -729,3 +729,30 @@ document.addEventListener('click', event => {
         if (!menu.contains(event.target)) menu.removeAttribute('open');
     });
 });
+
+// Row Actions menus sit in scrolling table wraps that clip them, so the open
+// panel is fixed to the viewport and flips up or left when it would not fit.
+function placeDocMenu(menu) {
+    const panel = menu.querySelector(':scope > .doc-actions');
+    const anchor = menu.querySelector(':scope > summary');
+    if (!panel || !anchor) return;
+    const gap = 4;
+    const a = anchor.getBoundingClientRect();
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    const below = window.innerHeight - a.bottom - gap;
+    const top = below >= h || a.top - gap < h ? a.bottom + gap : a.top - gap - h;
+    const left = a.right - w >= 8 ? a.right - w : Math.min(a.left, window.innerWidth - w - 8);
+    panel.style.top = Math.max(8, top) + 'px';
+    panel.style.left = Math.max(8, left) + 'px';
+}
+
+document.addEventListener('toggle', event => {
+    const menu = event.target;
+    if (menu.matches && menu.matches('details.doc-menu') && menu.open) placeDocMenu(menu);
+}, true);
+
+// A fixed panel would drift from its row on scroll, so close it instead.
+document.addEventListener('scroll', () => {
+    document.querySelectorAll('details.doc-menu[open]').forEach(menu => menu.removeAttribute('open'));
+}, { passive: true, capture: true });

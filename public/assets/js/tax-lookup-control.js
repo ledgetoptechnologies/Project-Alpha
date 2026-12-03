@@ -30,7 +30,7 @@
       panel.style.display = panel.getAttribute('data-tax-panel') === mode ? 'grid' : 'none';
     });
     clearChoices(root);
-    setStatus(root, mode === 'manual' ? 'Enter a tax percentage directly.' : '');
+    setStatus(root, '');
     if (mode === 'zip') {
       fillZipFromSelectedClient(root);
     }

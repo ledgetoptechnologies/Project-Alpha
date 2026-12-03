@@ -102,6 +102,7 @@ if ($isInvoice) {
     <?php if ($selectedProject): ?>
       <input type="hidden" name="return_to_project" value="<?php echo (int)$selectedProject['id']; ?>">
     <?php endif; ?>
+    <div class="doc-new-main">
 
     <div class="card">
       <h3 class="card-title">What kind of work is this?</h3>
@@ -155,6 +156,25 @@ if ($isInvoice) {
         </div>
       </div>
       <?php $issuerChoiceRow = []; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Pricing options</h3>
+      <div class="doc-new-grid doc-new-pricing">
+        <?php echo render_tax_lookup_control('taxPercent' . $sfx, 'tax_percent', 0.0); ?>
+        <label class="field"><span class="label">Discount type</span>
+          <select id="discountType<?php echo $sfx; ?>" class="input" name="discount_type">
+            <option value="none">None</option>
+            <option value="percent">Percent</option>
+            <option value="fixed">Fixed $</option>
+          </select>
+        </label>
+        <label class="field"><span class="label">Discount value</span>
+          <input id="discountValue<?php echo $sfx; ?>" class="input" type="number" step="0.01" name="discount_value" value="0">
+        </label>
+        <?php if ($depositEnabled) echo renderDepositField([]); ?>
+      </div>
+      <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
     </div>
 
     <?php if (!$isInvoice): ?>
@@ -285,31 +305,20 @@ if ($isInvoice) {
     <?php endif; ?>
     <?php endif; ?>
 
-    <div class="card">
-      <details class="doc-new-more">
-        <summary><?php echo $isInvoice ? 'Pricing options: tax, discount' : 'Pricing options: tax, discount, deposit'; ?></summary>
-        <div class="doc-new-grid">
-          <div><?php echo render_tax_lookup_control('taxPercent' . $sfx, 'tax_percent', 0.0); ?></div>
-          <label class="field"><span class="label">Discount type</span>
-            <select id="discountType<?php echo $sfx; ?>" class="input" name="discount_type">
-              <option value="none">None</option>
-              <option value="percent">Percent</option>
-              <option value="fixed">Fixed $</option>
-            </select>
-          </label>
-          <label class="field"><span class="label">Discount value</span>
-            <input id="discountValue<?php echo $sfx; ?>" class="input" type="number" step="0.01" name="discount_value" value="0">
-          </label>
-          <?php if ($depositEnabled) echo renderDepositField([]); ?>
-          <label class="field doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
-        </div>
-      </details>
-    </div>
-
     <label class="field"><span class="label">Job notes (internal, shared across related documents)</span>
       <textarea class="input" name="project_notes" rows="3" placeholder="Not shown on the client PDF"></textarea>
     </label>
 
+    <?php if ($as === 'contract'): ?>
+    <div class="card">
+      <h3 class="card-title">Signatures</h3>
+      <div id="signaturesList" style="display:grid;gap:12px"></div>
+      <button type="button" id="addSigBtn" class="btn btn-sm" style="margin-top:12px">+ Add signature</button>
+    </div>
+    <?php endif; ?>
+    </div>
+
+    <aside class="doc-new-side">
     <?php if (!$isInvoice): ?>
     <div id="invoiceAmountRow" class="doc-new-total-row" style="display:none"><span>Amount per invoice</span><strong id="invoiceAmountVal">$0.00</strong></div>
     <?php endif; ?>
@@ -323,16 +332,8 @@ if ($isInvoice) {
       <?php endif; ?>
     </div>
 
-    <?php if ($as === 'contract'): ?>
-    <div class="card">
-      <h3 class="card-title">Signatures</h3>
-      <div id="signaturesList" style="display:grid;gap:12px"></div>
-      <button type="button" id="addSigBtn" class="btn btn-sm" style="margin-top:12px">+ Add signature</button>
-    </div>
-    <?php endif; ?>
-
     <?php if ($isInvoice && pa_autopay_enabled($appConfig)): ?>
-    <aside data-invoice-autopay-preview data-invoice-id="0" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong>AutoPay — test mode</strong><p data-autopay-preview-text>Choose a client to check authorization. Saving a draft never charges.</p></aside>
+    <div data-invoice-autopay-preview data-invoice-id="0" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong>AutoPay — test mode</strong><p data-autopay-preview-text>Choose a client to check authorization. Saving a draft never charges.</p></div>
     <?php endif; ?>
 
     <div class="doc-new-actions">
@@ -346,6 +347,7 @@ if ($isInvoice) {
     <?php if ($isInvoice): ?>
     <p id="invoiceProjectBillingHelp" hidden style="margin:0;color:#4b5563;font-size:13px">This invoice will be finalized for the monthly project statement and will not be emailed separately.</p>
     <?php endif; ?>
+    </aside>
   </form>
 </section>
 
