@@ -84,6 +84,16 @@
   text-decoration: none;
 }
 
+.settings-nav-search {
+  border: 1px solid var(--settings-control-border);
+  border-radius: 8px;
+  box-sizing: border-box;
+  font: inherit;
+  margin: 10px 0 4px;
+  padding: 7px 10px;
+  width: 100%;
+}
+
 .settings-header-action:hover,
 .settings-header-action:focus-visible,
 .settings-all-link:hover,

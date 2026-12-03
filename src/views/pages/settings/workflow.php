@@ -1,4 +1,4 @@
-<fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:16px">
+<fieldset id="quote-conversion" style="border:1px solid #e5e7eb;border-radius:8px;padding:16px">
   <legend style="padding:0 8px;font-weight:600">Quote Conversion</legend>
   <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0">
     <input type="checkbox" name="quote_auto_create_contract" value="1" <?php echo !empty($appConfig['quote_auto_create_contract']) ? 'checked' : ''; ?>>

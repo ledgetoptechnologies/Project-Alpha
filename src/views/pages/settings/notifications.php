@@ -10,7 +10,7 @@
     <legend>System Automation</legend>
     
     <!-- Recurring Invoice Generation -->
-    <div style="margin-bottom:20px">
+    <div id="recurring-billing" style="margin-bottom:20px">
       <h3 style="margin:0 0 8px 0;font-size:15px">Recurring Invoice Generation</h3>
       <p style="margin:0 0 12px;color:var(--muted);font-size:13px">Automatically generate invoices for active long-term contracts</p>
       
