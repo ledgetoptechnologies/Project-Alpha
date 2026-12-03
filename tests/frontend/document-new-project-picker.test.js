@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.resolve(__dirname, '../../public/assets/js/document-new.js'), 'utf8');
 const start = source.indexOf('function loadProjectsForClient(');
-const fn = source.slice(start, source.indexOf('\n}\n', start) + 2);
+const fn = source.slice(start, source.indexOf('\n}', start) + 2);
 
 function run(response) {
     const options = [];
