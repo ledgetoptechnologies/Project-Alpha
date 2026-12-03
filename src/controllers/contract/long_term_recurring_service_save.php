@@ -25,7 +25,9 @@ $effectiveFrom = trim((string)($_POST['effective_from'] ?? date('Y-m-d')));
 $effectiveUntil = trim((string)($_POST['effective_until'] ?? '')) ?: null;
 $nextInvoiceDate = trim((string)($_POST['next_invoice_date'] ?? $effectiveFrom));
 $approved = !empty($_POST['client_approved']);
-$prorationAmount = round(max(0, (float)($_POST['proration_amount'] ?? 0)), 2);
+$prorationRaw = trim((string)($_POST['proration_amount'] ?? ''));
+$prorationAmount = round(max(0, (float)$prorationRaw), 2);
+$prorationOverride = null;
 $prorationDescription = trim((string)($_POST['proration_description'] ?? ''));
 $sendProration = !empty($_POST['send_proration']);
 $prorationRequestKey=strtolower(trim((string)($_POST['generation_key']??'')));
@@ -35,6 +37,8 @@ $userId = (int)($_SESSION['user']['id'] ?? 0) ?: null;
 
 try {
     if (!in_array($rateBasis, ['per_period','monthly'], true)) throw new DomainException('Invalid rate basis.');
+    // An edited service bills through its queued change; blank calculates, 0 skips.
+    if ($serviceId > 0) { $prorationOverride = pa_recurring_proration_override($prorationRaw); $prorationAmount = 0; }
     if ($rateBasis === 'monthly') {
         $monthlyRate = pa_recurring_rate_money(pa_recurring_rate_minor((string)($_POST['monthly_rate'] ?? '0')));
         $amount = pa_recurring_service_period_amount($monthlyRate, $intervalCount, $intervalUnit);
@@ -132,7 +136,30 @@ try {
             'effective_until' => $effectiveUntil, 'next_invoice_date' => $nextInvoiceDate,
             'rate_basis' => $rateBasis, 'monthly_rate' => $monthlyRate,
         ]);
-        pa_recurring_service_queue_change($pdo, $oldService, pa_recurring_service_snapshot($newService), $approved, $addendumUrl, $userId);
+        // A resubmitted form finds its own change already queued: nothing more to do.
+        $queuedStmt = $pdo->prepare("SELECT * FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved')");
+        $queuedStmt->execute([$oldService['id']]);
+        $queued = $queuedStmt->fetch(PDO::FETCH_ASSOC);
+        $compare = array_flip(['name','description','amount','rate_basis','monthly_rate','billing_interval_count','billing_interval_unit','effective_until']);
+        $sameTerms = $queued && array_map('strval', array_intersect_key(json_decode((string)$queued['new_values'], true) ?: [], $compare)) == array_map('strval', array_intersect_key(pa_recurring_service_snapshot($newService), $compare));
+        if ($sameTerms && $approved && $queued['state'] === 'pending') {
+            // The same terms, now with the client's approval: approve the queued change rather than queue another.
+            pa_recurring_service_change_action($pdo, $oldService, (int)$queued['id'], 'approve_change');
+            if ($addendumUrl !== null) $pdo->prepare('UPDATE contract_recurring_service_changes SET signed_document_path=? WHERE id=?')->execute([$addendumUrl, (int)$queued['id']]);
+            $prorationInvoiceId = pa_recurring_bill_change_proration($pdo, $oldService, $queued, $appConfig, $prorationOverride, date('Y-m-d'), $prorationDescription);
+        } elseif ($sameTerms) {
+            $idempotentReplay = true;
+            if ($storedAddendumPath !== null && is_file($storedAddendumPath) && !unlink($storedAddendumPath)) throw new RuntimeException('Could not discard the duplicate signed addendum upload.');
+            $storedAddendumPath = null;
+            $pdo->commit();
+        } else {
+            $changeId = pa_recurring_service_queue_change($pdo, $oldService, pa_recurring_service_snapshot($newService), $approved, $addendumUrl, $userId, null, $prorationOverride);
+            if ($approved) {
+                $changeStmt = $pdo->prepare('SELECT * FROM contract_recurring_service_changes WHERE id=?');
+                $changeStmt->execute([$changeId]);
+                $prorationInvoiceId = pa_recurring_bill_change_proration($pdo, $oldService, $changeStmt->fetch(PDO::FETCH_ASSOC), $appConfig, $prorationOverride, date('Y-m-d'), $prorationDescription);
+            }
+        }
     } else {
         if ($nextInvoiceDate < $effectiveFrom) throw new DomainException('The first invoice date cannot precede the service start date.');
         $billingAnchorDate = $rateBasis === 'monthly' ? $nextInvoiceDate : null;
@@ -150,6 +177,7 @@ try {
         $serviceId = (int)$pdo->lastInsertId();
     }
 
+    if (!$idempotentReplay) {
     if (!$oldService) {
         $serviceStmt = $pdo->prepare('SELECT * FROM contract_recurring_services WHERE id=?');
         $serviceStmt->execute([$serviceId]);
@@ -176,16 +204,21 @@ try {
             $appConfig,
             $prorationGenerationKey
         );
+    }
+    if ($prorationInvoiceId !== null) {
+        $billed = $pdo->prepare('SELECT subtotal FROM invoices WHERE id=?');
+        $billed->execute([$prorationInvoiceId]);
         pa_recurring_service_record_amendment(
             $pdo, $contractId, $serviceId, 'proration', 'approved', date('Y-m-d'),
             'Prorated charge created for ' . $name, null,
-            ['invoice_id' => $prorationInvoiceId, 'subtotal' => $prorationAmount],
+            ['invoice_id' => $prorationInvoiceId, 'subtotal' => (string)$billed->fetchColumn()],
             $addendumUrl, $userId
         );
     }
 
     pa_recurring_service_sync_contract_next_date($pdo, $contractId);
     $pdo->commit();
+    }
     }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {

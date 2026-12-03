@@ -572,6 +572,7 @@ $generalConfigKeys = [
     'signature_agreement', 'review_link', 'suppress_assets_warning',
     'cron_enabled', 'cron_schedule', 'cron_custom',
     'processor_import_standalone_income', 'processor_import_auto_create_clients',
+    'recurring_proration_policy',
 ];
 if (!pa_workforce_enabled()) {
     foreach (array_keys($settings) as $key) {
@@ -754,6 +755,9 @@ if (isset($_POST['review_link'])) {
 if ($isBillingTab || isset($_POST['processor_import_standalone_income']) || isset($_POST['processor_import_auto_create_clients'])) {
     $settings['processor_import_standalone_income'] = !empty($_POST['processor_import_standalone_income']) ? 1 : 0;
     $settings['processor_import_auto_create_clients'] = !empty($_POST['processor_import_auto_create_clients']) ? 1 : 0;
+}
+if ($isBillingTab && isset($_POST['recurring_proration_policy'])) {
+    $settings['recurring_proration_policy'] = $_POST['recurring_proration_policy'] === 'manual' ? 'manual' : 'immediate_upgrade';
 }
 
 // Stripe settings — save encrypted to app_config DB table (NOT to .env file)

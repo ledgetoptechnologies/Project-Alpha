@@ -63,12 +63,12 @@ $serviceDate = static fn($value): string => $value ? date('M j, Y', strtotime((s
         <?php foreach ($serviceChanges as $change): ?>
           <?php $proposed = json_decode((string)$change['new_values'], true) ?: []; ?>
           <div class="service-card" style="background:#eff6ff">
-            <strong><?= $change['state'] === 'approved' ? 'Scheduled change' : 'Awaiting client approval' ?></strong>
-            <p>From <?= $serviceEscape($serviceDate($change['effective_date'])) ?>: $<?= number_format((float)($proposed['amount'] ?? 0), 2) ?> every <?= (int)($proposed['billing_interval_count'] ?? 1) ?> <?= $serviceEscape($proposed['billing_interval_unit'] ?? '') ?>(s).</p>
+            <strong><?= $change['state'] === 'approved' ? 'Takes effect on ' . $serviceEscape($serviceDate($change['effective_date'])) : 'Awaiting client approval, takes effect on ' . $serviceEscape($serviceDate($change['effective_date'])) ?></strong>
+            <p>$<?= number_format((float)($proposed['amount'] ?? 0), 2) ?> every <?= (int)($proposed['billing_interval_count'] ?? 1) ?> <?= $serviceEscape($proposed['billing_interval_unit'] ?? '') ?>(s).</p>
             <div class="service-actions">
               <?php foreach (($change['state'] === 'pending' ? ['approve_change' => 'Record client approval', 'cancel_change' => 'Cancel proposed change'] : ['cancel_change' => 'Cancel scheduled change']) as $action => $label): ?>
                 <form method="post" action="/?page=long-term-recurring-service-action">
-                  <input type="hidden" name="csrf" value="<?= $serviceEscape(csrf_token()) ?>"><input type="hidden" name="contract_id" value="<?= (int)$id ?>"><input type="hidden" name="service_id" value="<?= $serviceId ?>"><input type="hidden" name="change_id" value="<?= (int)$change['id'] ?>"><input type="hidden" name="service_action" value="<?= $action ?>">
+                  <input type="hidden" name="csrf" value="<?= $serviceEscape(csrf_token()) ?>"><input type="hidden" name="contract_id" value="<?= (int)$id ?>"><input type="hidden" name="service_id" value="<?= $serviceId ?>"><input type="hidden" name="change_id" value="<?= (int)$change['id'] ?>"><input type="hidden" name="service_action" value="<?= $action ?>"><?php if ($action === 'approve_change'): ?><label>Prorated charge ($)<input type="number" name="proration_amount" min="0" step="0.01" placeholder="Calculated" value="<?= $serviceEscape($change['proration_override'] ?? '') ?>"></label><?php endif; ?>
                   <button class="btn btn-sm" type="submit"><?= $label ?></button>
                 </form>
               <?php endforeach; ?>

@@ -17,6 +17,13 @@ $stripeImportToday = date('Y-m-d');
     <div>Net Terms (days)</div>
     <input type="number" min="0" name="net_terms_days" value="<?php echo htmlspecialchars((string)($appConfig['net_terms_days'] ?? 30)); ?>" style="width:120px;padding:10px;border-radius:8px;border:1px solid #ddd">
   </label>
+  <label style="display:block;margin-top:12px">
+    <div>Recurring upgrades</div>
+    <select name="recurring_proration_policy" style="padding:8px;border-radius:8px;border:1px solid #ddd">
+      <option value="immediate_upgrade" <?php echo ($appConfig['recurring_proration_policy'] ?? 'immediate_upgrade') === 'immediate_upgrade' ? 'selected' : ''; ?>>Prorate and bill now</option>
+      <option value="manual" <?php echo ($appConfig['recurring_proration_policy'] ?? '') === 'manual' ? 'selected' : ''; ?>>Only at renewal</option>
+    </select>
+  </label>
   <div style="margin-top:12px"></div>
   <?php $paymentMethods = (array)($appConfig['payment_methods'] ?? ['cash', 'check', 'bank_transfer']); ?>
   <div style="margin-bottom:8px">

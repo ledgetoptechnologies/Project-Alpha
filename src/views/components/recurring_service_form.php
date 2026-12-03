@@ -13,7 +13,7 @@ $serviceFormBasis = $serviceFormRow['rate_basis'] ?? 'monthly';
   <label>Billing period<select name="billing_interval_unit"><?php foreach (['month', 'year', 'week', 'day'] as $unit): ?><option value="<?= $unit ?>" <?= ($serviceFormRow['billing_interval_unit'] ?? 'month') === $unit ? 'selected' : '' ?>><?= ucfirst($unit) ?></option><?php endforeach; ?></select></label>
   <?php if ($editingService): ?>
     <input type="hidden" name="effective_from" value="<?= $serviceEscape($serviceFormDate) ?>"><input type="hidden" name="next_invoice_date" value="<?= $serviceEscape($serviceFormDate) ?>">
-    <div class="service-wide service-preview">Requested start: <strong><?= $serviceEscape($serviceDate($serviceFormDate)) ?></strong>, at renewal. The current billed period remains unchanged.</div>
+    <div class="service-wide service-preview">Takes effect on <strong><?= $serviceEscape($serviceDate($serviceFormDate)) ?></strong>. An upgrade is prorated for the rest of the current period and billed now.</div>
   <?php else: ?>
     <label>Service starts<input type="date" name="effective_from" value="<?= date('Y-m-d') ?>" required></label>
     <label>First invoice<input type="date" name="next_invoice_date" value="<?= date('Y-m-d') ?>" required></label>
@@ -22,7 +22,15 @@ $serviceFormBasis = $serviceFormRow['rate_basis'] ?? 'monthly';
   <label>Signed addendum (optional PDF)<input type="file" name="signed_addendum" accept="application/pdf,.pdf"></label>
   <label class="service-wide">Description<input name="description" value="<?= $serviceEscape($serviceFormRow['description'] ?? '') ?>"></label>
   <label class="service-wide" style="display:flex;align-items:center"><input type="checkbox" name="client_approved" value="1"> Client approved these specific terms</label>
-  <?php if (!$editingService): ?>
+  <?php if ($editingService): ?>
+    <details class="service-wide"><summary>Prorated charge</summary>
+      <div class="service-grid">
+        <label>Charge now ($)<input type="number" name="proration_amount" min="0" step="0.01" placeholder="Calculated"></label>
+        <label>Charge description<input name="proration_description" placeholder="Prorated upgrade"></label>
+        <label style="display:flex;align-items:center"><input type="checkbox" name="send_proration" value="1"> Email this invoice now</label>
+      </div>
+    </details>
+  <?php else: ?>
     <details class="service-wide"><summary>Optional initial partial-period charge</summary>
       <p class="service-help">Use only for work before the first full billing period. This adds a separate invoice and requires client approval.</p>
       <div class="service-grid">
