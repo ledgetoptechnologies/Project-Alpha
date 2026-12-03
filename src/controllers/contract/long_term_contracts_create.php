@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/contract/long_term_contracts_create.php
 require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../config/db.php';
@@ -203,6 +204,7 @@ try{
     ]);
     
     $contract_id = (int)$pdo->lastInsertId();
+    pa_terms_store($pdo, 'contract', $contract_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'long_term', (int)$client_id, (string)($projectCode ?? '')));
     pa_document_recurring_rate_save($pdo, 'contract', $contract_id, $recurringRate);
     $jobId = JobAssignmentService::ensureForCode($pdo, $client_id, $projectCode, $project_id ?: null, $sessionUserId);
     $serviceLocationId = document_resolve_service_location($pdo,$client_id,$project_id,$jobId,$requestedServiceLocationId);

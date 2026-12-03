@@ -107,6 +107,8 @@ function page_permission_map(): array
 
         // New quote, contract or invoice; acl_middleware checks the ?as= type's create permission.
         'document/new'        => 'quotes.create',
+        'document/terms-options' => ['quotes.create', 'quotes.edit', 'contracts.create', 'contracts.edit', 'invoices.create', 'invoices.edit'],
+        'document/terms-save' => ['clients.edit', 'organizations.manage'],
 
         // Quotes module
         'quote/quotes-list'   => 'quotes.view',

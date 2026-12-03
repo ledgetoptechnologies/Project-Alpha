@@ -882,6 +882,14 @@ if ($page === 'projects-search-autocomplete') {
     require_once __DIR__ . '/../src/controllers/project/projects_search_autocomplete.php';
     exit;
 }
+if ($page === 'document/terms-options') {
+    require_once __DIR__ . '/../src/controllers/document/terms_options.php';
+    exit;
+}
+if ($page === 'document/terms-save') {
+    require_once __DIR__ . '/../src/controllers/document/terms_save.php';
+    exit;
+}
 if ($page === 'projects-search') {
     require_once __DIR__ . '/../src/controllers/project/projects_search.php';
     exit;

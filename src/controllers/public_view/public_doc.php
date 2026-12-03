@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/public_doc.php
 // Render a public, tokenized view of a document without requiring auth
 // TODO: We need to add more public views. One for contract, so a client can upload a signed contract via link/portal on public_contract_action. Use a mix of PHP and twig for page views.
@@ -221,18 +222,7 @@ try {
             $fromPhone = $issuer['phone'];
             $fromEmail = $issuer['email'];
 
-            // Resolve terms: project-level -> quote -> app
-            $termsText = '';
-            if (!empty($quote['project_code'])) {
-              try {
-                $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-                $pm->execute([$quote['project_code']]);
-                $pt = (string)$pm->fetchColumn();
-                if (trim($pt) !== '') { $termsText = trim($pt); }
-              } catch (Throwable $_e) { /* ignore */ }
-            }
-            if ($termsText === '') { $termsText = trim((string)($quote['terms'] ?? '')); }
-            if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
+            $termsText = pa_terms_document_text($pdo, $appConfig, 'quote', $quote);
 
             // Deposit calculation
             $depositType = $quote['deposit_type'] ?? 'none';

@@ -386,10 +386,7 @@ try {
       <div>Job Notes</div>
       <textarea name="project_notes" rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd" placeholder="Shared across related docs"><?php echo htmlspecialchars($pn ?? ''); ?></textarea>
     </label>
-    <label>
-      <div>Job Terms (override default terms for this job)</div>
-      <textarea name="project_terms" rows="6" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd" placeholder="If set, used for all quotes/contracts under this project"><?php echo htmlspecialchars($pt ?? ''); ?></textarea>
-    </label>
+    <?php $termsFamily = 'contract'; $termsKind = $contract['contract_type'] ?? null; $termsClientId = (int)($contract['client_id'] ?? 0); $termsDoc = $contract; require __DIR__ . '/../../components/terms_picker.php'; ?>
 
     <!-- Service Description -->
     <label>
@@ -427,6 +424,7 @@ try {
 </div>
 
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-item-editor.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
+<script src="<?php echo htmlspecialchars(asset_url('/assets/js/terms-picker.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/contracts-edit-logic.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-recipient-presentation.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/tax-lookup-control.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/contract/on_demand_invoice_generate.php
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../config/app.php';
@@ -158,6 +159,7 @@ try {
     ]);
     
     $invoiceId = (int)$pdo->lastInsertId();
+    pa_terms_copy($pdo, 'contract', (int)$contract['id'], 'invoice', $invoiceId, $appConfig);
     $pdo->prepare('UPDATE invoices SET job_id=?,service_location_id=? WHERE id=?')
         ->execute([!empty($contract['job_id']) ? (int)$contract['job_id'] : null,!empty($contract['service_location_id']) ? (int)$contract['service_location_id'] : null,$invoiceId]);
     // Assign doc number

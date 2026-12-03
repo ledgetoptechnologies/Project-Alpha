@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/document_terms.php';
 
 require_once __DIR__ . '/recurring_billing.php';
 require_once __DIR__ . '/audit.php';
@@ -158,6 +159,7 @@ function pa_recurring_history_record(PDO $pdo, int $contractId, int $serviceId, 
             $pdo->prepare('INSERT INTO invoices (contract_id,quote_id,client_id,project_id,job_id,service_location_id,project_code,organization_id,show_contact_on_document,created_by,invoice_type,document_date,discount_type,discount_value,tax_percent,tax_amount,subtotal,total,amount_paid,balance_due,status,due_date,payment_terms_days,due_date_source,collection_mode,generation_key,scope) VALUES (?,?,?,?,?,?,?,?,?,?,"long_term",?,?,?,?,?,?,?,0,?,"draft",?,0,"terms","direct",?,?)')
                 ->execute([$contractId,$contract['quote_id'] ?: null,$contract['client_id'],$contract['project_id'] ?: null,$contract['job_id'] ?: null,$contract['service_location_id'] ?: null,$contract['project_code'],$organizationId,(int)($contract['show_contact_on_document']??0),$actor,$period['start'],$contract['discount_type'],$contract['discount_value'],$contract['tax_percent'],$period['tax'],$period['subtotal'],$period['total'],$period['total'],$period['start'],pa_recurring_history_generation_key($contractId,$serviceId,$input['generation_key'],$index),$service['description'] ?? $service['name']]);
             $invoiceId=(int)$pdo->lastInsertId();
+            pa_terms_copy($pdo,'contract',$contractId,'invoice',$invoiceId,$appConfig);
             $pdo->prepare('UPDATE invoices SET doc_number=? WHERE id=?')->execute([pa_next_invoice_doc_number($pdo,'long_term'),$invoiceId]);
             $description='Previously paid service period: '.$period['start'].' through '.(new DateTimeImmutable($period['end']))->modify('-1 day')->format('Y-m-d');
             if (($service['rate_basis']??'per_period')==='monthly') $description.=' | Monthly rate '.$service['monthly_rate'].' x 1 month';

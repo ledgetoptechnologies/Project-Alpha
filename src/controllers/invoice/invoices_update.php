@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/invoices_update.php
 require_once __DIR__ . '/../../utils/workforce_availability.php';
 pa_workforce_require_no_invoice_imports($_POST);
@@ -284,6 +285,7 @@ try {
   if ($organizationId !== null) {
     pricing_apply_posted_override($pdo,(int)$organizationId,'invoice',$id,(int)($_SESSION['user']['id']??0),$_POST);
   }
+  if (array_key_exists('terms_text', $_POST)) pa_terms_store($pdo, 'invoice', $id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id));
     document_issuer_apply_post($pdo, $appConfig, 'invoice', $id, $_POST);
   pricing_finalize_document_revision($pdo,$organizationId !== null ? (int)$organizationId : null,'invoice',$id,(int)($_SESSION['user']['id']??0),true,(string)($appConfig['workforce_currency']??'USD'));
   if(!$isDraft)$pdo->prepare('UPDATE public_links SET revoked=1 WHERE document_type="invoice" AND document_id=?')->execute([$id]);

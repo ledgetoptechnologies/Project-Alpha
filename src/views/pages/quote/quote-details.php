@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../../utils/document_terms.php';
 require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 // src/views/pages/quote/quote-details.php
 require_once __DIR__ . '/../../../config/db.php';
@@ -47,19 +48,8 @@ $fromName = $documentSender['name'] ?? '';
 $fromAddress = implode("\n", document_sender_lines($documentSender));
 $fromPhone = $documentSender['phone'] ?? '';
 $fromEmail = $documentSender['email'] ?? '';
-// Resolve terms: project-level terms override quote terms override app settings
-$termsText = '';
-if (!empty($quote['project_code'])) {
-  try {
-    $pm = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-    $pm->execute([$quote['project_code']]);
-    $pt = (string)$pm->fetchColumn();
-    if (trim($pt) !== '') { $termsText = trim($pt); }
-  } catch (Throwable $e) { /* ignore */ }
-}
-if ($termsText === '') { $termsText = trim((string)($quote['terms'] ?? '')); }
-if ($termsText === '' && ($quote['quote_type'] ?? '') === 'on_demand') { $termsText = trim((string)($appConfig['on_demand_terms'] ?? '')); }
-if ($termsText === '') { $termsText = trim((string)($appConfig['terms'] ?? '')); }
+$termsText = pa_terms_document_text($pdo, $appConfig, 'quote', $quote);
+$termsCustom = pa_terms_is_custom($pdo, $appConfig, 'quote', $quote, $termsText);
 // Detect PDF mode for conditional page breaks
 $isPdf = defined('PDF_MODE');
 ?>
@@ -467,6 +457,7 @@ $isPdf = defined('PDF_MODE');
 <?php if (!isset($appConfig['quotes_show_terms']) || (int)$appConfig['quotes_show_terms'] === 1): ?>
     <div style="page-break-after:always"></div>
     <h3>Terms and Conditions</h3>
+    <?php if ($termsCustom && !defined('PDF_MODE') && !defined('PUBLIC_VIEW')): ?><p class="no-print" data-terms-custom style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600">Terms differ from the default</p><?php endif; ?>
     <?php if ($termsText !== ''): ?>
       <div style="white-space:pre-wrap;padding:6px 0;font-family: Georgia, 'Times New Roman', serif; font-size:13px; line-height:1.6; color:#222"><?php echo nl2br(htmlspecialchars($termsText)); ?></div>
     <?php else: ?>

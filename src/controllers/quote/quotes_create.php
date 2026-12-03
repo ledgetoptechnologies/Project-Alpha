@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/quotes_create.php
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../utils/document_new.php';
@@ -201,6 +202,7 @@ try {
     $jobId = JobAssignmentService::ensureForCode($pdo, $client_id, $projectCode, $project_id ?: null, $__creator);
     $serviceLocationId = document_resolve_service_location($pdo, $client_id, $project_id, $jobId, $requestedServiceLocationId);
     $pdo->prepare('UPDATE quotes SET project_code=?,job_id=?,service_location_id=? WHERE id=?')->execute([$projectCode, $jobId, $serviceLocationId, $quote_id]);
+    pa_terms_store($pdo, 'quote', $quote_id, pa_terms_from_post($pdo, $appConfig, $_POST, pa_terms_kind($quote_type), (int)$client_id));
 
     // Upsert project notes if provided
     $notes = trim((string)($_POST['project_notes'] ?? ''));

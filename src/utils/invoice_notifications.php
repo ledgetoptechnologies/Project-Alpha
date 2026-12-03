@@ -198,7 +198,7 @@ function invoice_notification_process(
 
         $rowStmt = $pdo->prepare(
             'SELECT n.*,i.doc_number,i.invoice_type,i.recipient_presentation_mode,i.status AS invoice_status,i.finalized_at,
-                    i.collection_mode,i.total,i.amount_paid,i.due_date,i.payment_terms_days,i.due_date_source,
+                    i.collection_mode,i.total,i.amount_paid,i.due_date,i.payment_terms_days,i.due_date_source,i.terms,i.terms_snapshot,
                     c.email AS current_email,c.name AS client_name
              FROM invoice_notifications n
              JOIN invoices i ON i.id=n.invoice_id JOIN clients c ON c.id=i.client_id WHERE n.id=?'

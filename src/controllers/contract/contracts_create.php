@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/document_terms.php';
 // src/controllers/contracts_create.php
 require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../config/db.php';
@@ -136,6 +137,7 @@ try{
   $jobId = JobAssignmentService::ensureForCode($pdo, $client_id, $projectCode, $project_id ?: null, $__creator);
   $serviceLocationId = document_resolve_service_location($pdo,$client_id,$project_id,$jobId,$requestedServiceLocationId);
   $pdo->prepare('UPDATE contracts SET project_code=?,job_id=?,service_location_id=? WHERE id=?')->execute([$projectCode, $jobId, $serviceLocationId, $co_id]);
+  pa_terms_store($pdo, 'contract', $co_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id));
 
   $notes = trim((string)($_POST['project_notes'] ?? ''));
   if ($notes !== '') {
@@ -162,6 +164,7 @@ try{
   $pdo->prepare('INSERT INTO invoices (contract_id, quote_id, client_id, project_id, job_id, service_location_id, billing_mode, discount_type, discount_value, tax_percent, subtotal, total, status, due_date, payment_terms_days, due_date_source, project_code, fulfillment_date, scope, organization_id, show_contact_on_document, created_by, collection_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       ->execute([$co_id, null, $client_id, $project_id, $jobId, $serviceLocationId, $billing_mode, $discount_type, $discount_value, $tax_percent, $invoice_subtotal, $invoice_total, 'draft', $projectBillingContext['due_date'], $projectBillingContext['net_terms_days'], 'terms', $projectCode, $fulfillment_date, $scope, $__orgId, $showContactOnDocument, $__creator, $projectBillingContext['collection_mode']]);
   $invoice_id = (int)$pdo->lastInsertId();
+  pa_terms_copy($pdo, 'contract', $co_id, 'invoice', $invoice_id, $appConfig);
   $ii=$pdo->prepare('INSERT INTO invoice_items (invoice_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?)');
   $saved=[];foreach($items as $it){if($billing_mode==='hourly')continue;$catalog=$it['catalog']??catalog_document_snapshot($pdo,(int)($it['catalog_id']??0),$it);$ii->execute([$invoice_id,$catalog['item_library_id'],$it['i'],$it['d'],$it['q'],$it['p'],$it['t'],$it['u'],$catalog['catalog_snapshot']]);document_item_track($pdo,'invoice_items',(int)$pdo->lastInsertId(),$it,$saved);}
   if($travelItem&&$travelItem['pricing_status']==='standard')$pdo->prepare('INSERT INTO invoice_items (invoice_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status) VALUES (?,?,?,?,?,?,?,1,"standard")')->execute([$invoice_id,$travelItem['item'],$travelItem['description'],$travelItem['quantity'],$travelItem['unit_price'],$travelItem['line_total'],$travelItem['billing_unit']]);

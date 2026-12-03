@@ -37,6 +37,14 @@ if ($selectedProjectId > 0) {
     ');
     $projectStmt->execute([$selectedProjectId]);
     $selectedProject = $projectStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    // Same rule as the terms options and project picker: a project this user may see, for a client they may open.
+    require_once __DIR__ . '/../../../utils/project_selection.php';
+    $selectedUserId = (int)($_SESSION['user']['id'] ?? 0);
+    $selectedClientId = (int)($selectedProject['client_id'] ?? 0);
+    if ($selectedProject && ($selectedClientId <= 0 || !can_access_record($pdo, 'clients', $selectedClientId, $selectedUserId)
+        || !pa_project_is_active_for_client($pdo, (int)$selectedProject['id'], $selectedClientId, $selectedUserId))) {
+        $selectedProject = null;
+    }
 }
 $projectQuery = $selectedProject ? ['project_id' => (int)$selectedProject['id']] : [];
 
@@ -279,6 +287,8 @@ if ($isInvoice) {
     </div>
     <?php endif; ?>
 
+    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsProjectId = (int)($selectedProject['id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
+
     <?php if ($isInvoice): ?>
     <section class="card invoice-item-editor" aria-labelledby="invoiceItemsHeading">
       <h3 class="card-title" id="invoiceItemsHeading">Line items</h3>
@@ -406,5 +416,6 @@ if ($isInvoice) {
 <script src="<?php echo $e(asset_url('/assets/js/document-new.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/document-billing-choice.js')); ?>" defer></script>
 <?php endif; ?>
+<script src="<?php echo $e(asset_url('/assets/js/terms-picker.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/document-recipient-presentation.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/tax-lookup-control.js')); ?>" defer></script>

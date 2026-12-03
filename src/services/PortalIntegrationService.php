@@ -119,6 +119,9 @@ final class PortalIntegrationService
                 json_encode(['integration' => ['source' => $request['source'], 'requestPublicId' => $request['request']['publicId'], 'revision' => $request['request']['revision'], 'authorization'=>$request['authorization'], 'services'=>$request['services'], 'workArea'=>$request['workArea'], 'attachments'=>$request['attachments']]], JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
             ]);
             $quoteId = (int)$pdo->lastInsertId();
+            require_once __DIR__ . '/../utils/document_terms.php';
+            // No app settings here: the library default, or left for the next settings change to freeze.
+            pa_terms_store($pdo, 'quote', $quoteId, pa_terms_default($pdo, [], 'regular', (int)$client['id']));
             require_once __DIR__ . '/../utils/quote_numbers.php';
             $docNumber = pa_next_quote_doc_number($pdo,'regular');
             $pdo->prepare('UPDATE quotes SET doc_number=? WHERE id=?')->execute([$docNumber, $quoteId]);
