@@ -168,7 +168,7 @@ try{
     ]);
     
     $contract_id = (int)$pdo->lastInsertId();
-    pa_terms_store($pdo, 'contract', $contract_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'on_demand', (int)$client_id, (int)$contractOrgId, (string)($projectCode ?? '')));
+    pa_terms_store($pdo, 'contract', $contract_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'on_demand', (int)$client_id, (string)($projectCode ?? '')));
     $jobId = JobAssignmentService::ensureForCode($pdo, $client_id, $projectCode, $project_id ?: null, $sessionUserId);
     $serviceLocationId = document_resolve_service_location($pdo,$client_id,$project_id,$jobId,$requestedServiceLocationId);
     $pdo->prepare('UPDATE contracts SET job_id=?,service_location_id=? WHERE id=?')->execute([$jobId, $serviceLocationId, $contract_id]);

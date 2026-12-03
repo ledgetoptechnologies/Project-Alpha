@@ -30,7 +30,8 @@ function invoice_payment_terms_text(array $invoice, array $appConfig): string
     if ($dueDate !== '') {
         return 'Due ' . date('F j, Y', strtotime($dueDate));
     }
-    return trim((string)($appConfig['terms'] ?? ''));
+    // A snapshotted invoice prints its own terms; older ones still fall back to the setting.
+    return trim((string)(!empty($invoice['terms_snapshot']) ? ($invoice['terms'] ?? '') : ($appConfig['terms'] ?? '')));
 }
 
 /**

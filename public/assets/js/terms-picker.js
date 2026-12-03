@@ -20,7 +20,7 @@
             orgButton.hidden = !data.organization_id;
             root.querySelectorAll('[data-terms-save]').forEach(function (b) { b.disabled = !root.dataset.clientId; });
         }
-        function render(defaultId, force) {
+        function render(defaultId, force, defaultText) {
             var keep = select.value === '' && clean(text.value) !== '';
             select.querySelectorAll('option[value]:not([value=""])').forEach(function (o) { o.remove(); });
             (data.options || []).forEach(function (s) {
@@ -30,7 +30,10 @@
                 select.appendChild(o);
             });
             // An edited document keeps its text; otherwise it follows the client's default.
-            if ((force || !keep) && defaultId != null) { select.value = String(defaultId); text.value = body(defaultId); }
+            if (force || !keep) {
+                if (defaultId != null) { select.value = String(defaultId); text.value = body(defaultId); }
+                else { select.value = ''; text.value = defaultText || ''; }
+            }
             refresh();
         }
 
@@ -68,7 +71,7 @@
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
                     data = res;
-                    render(selectId || res.default_id, !!selectId);
+                    render(selectId || res.default_id, !!selectId, res.default_text);
                 });
         }
         root._termsPicker = { setClient: function (id) { if (String(id || '') !== root.dataset.clientId) load(id); } };

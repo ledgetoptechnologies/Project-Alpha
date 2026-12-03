@@ -81,18 +81,16 @@ try{
     $pdo->prepare('UPDATE quotes SET billing_interval_count=?,billing_interval_unit=?,price_per_invoice=? WHERE id=?')->execute([$intervalCount,$intervalUnit,$recurringRate['amount'],$id]);
     pa_document_recurring_rate_save($pdo, 'quote', $id, $recurringRate);
   }
-  // Before any project terms change: issued documents keep the terms they show.
-  pa_terms_library_ensure($pdo, $appConfig);
-  if (array_key_exists('terms_text', $_POST)) pa_terms_store($pdo, 'quote', $id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (int)$organizationId));
+  if (array_key_exists('terms_text', $_POST)) pa_terms_store($pdo, 'quote', $id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id));
   // Upsert project notes if provided and project_code is known
   $row = $pdo->prepare('SELECT project_code FROM quotes WHERE id=?');
   $row->execute([$id]);
   $pc = (string)$row->fetchColumn();
   $pn = trim((string)($_POST['project_notes'] ?? ''));
-  $pt = trim((string)($_POST['project_terms'] ?? ''));
   if ($pc !== '') {
-    $up = $pdo->prepare('INSERT INTO project_meta (project_code, client_id, notes, terms) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id), notes=VALUES(notes), terms=VALUES(terms)');
-    $up->execute([$pc, $client_id, $pn !== '' ? $pn : null, $pt !== '' ? $pt : null]);
+    // Project terms are no longer edited here: each document carries its own terms.
+    $up = $pdo->prepare('INSERT INTO project_meta (project_code, client_id, notes) VALUES (?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id), notes=VALUES(notes)');
+    $up->execute([$pc, $client_id, $pn !== '' ? $pn : null]);
   }
   $pdo->prepare('DELETE FROM quote_items WHERE quote_id=?')->execute([$id]);
   $ins=$pdo->prepare('INSERT INTO quote_items (quote_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?)');

@@ -137,7 +137,7 @@ try{
   $jobId = JobAssignmentService::ensureForCode($pdo, $client_id, $projectCode, $project_id ?: null, $__creator);
   $serviceLocationId = document_resolve_service_location($pdo,$client_id,$project_id,$jobId,$requestedServiceLocationId);
   $pdo->prepare('UPDATE contracts SET project_code=?,job_id=?,service_location_id=? WHERE id=?')->execute([$projectCode, $jobId, $serviceLocationId, $co_id]);
-  pa_terms_store($pdo, 'contract', $co_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (int)$__orgId));
+  pa_terms_store($pdo, 'contract', $co_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id));
 
   $notes = trim((string)($_POST['project_notes'] ?? ''));
   if ($notes !== '') {

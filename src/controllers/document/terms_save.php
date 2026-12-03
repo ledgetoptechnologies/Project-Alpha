@@ -46,7 +46,7 @@ if ($scope === 'client') {
 } else {
     $fail(422, 'This client has no organization.');
 }
-pa_terms_library_ensure($pdo, $appConfig);
+pa_terms_seed_globals($pdo, $appConfig);
 $id = pa_terms_save_scoped($pdo, $scope, $ownerId, $name, $body, $userId);
 audit_log($pdo, 'terms.saved', 'terms_set', $id, ['scope' => $scope, 'owner_id' => $ownerId]);
 echo json_encode(['id' => $id]);

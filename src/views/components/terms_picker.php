@@ -8,14 +8,14 @@ require_once __DIR__ . '/../../utils/csrf.php';
 $termsDoc = $termsDoc ?? null;
 $termsKind = pa_terms_kind($termsKind ?? null);
 $termsClientId = (int)($termsClientId ?? 0);
-pa_terms_library_ensure($pdo, $appConfig);
-$termsOptions = pa_terms_options($pdo, $termsClientId);
 if ($termsDoc) {
+    pa_terms_seed_globals($pdo, $appConfig);
     $termsText = pa_terms_document_text($pdo, $appConfig, $termsFamily, $termsDoc);
     $termsSetId = (int)($termsDoc['terms_set_id'] ?? 0);
 } else {
-    [$termsSetId, $termsText] = pa_terms_from_post($pdo, $appConfig, [], $termsKind, $termsClientId);
+    [$termsSetId, $termsText] = pa_terms_default($pdo, $appConfig, $termsKind, $termsClientId);
 }
+$termsOptions = pa_terms_options($pdo, $termsClientId);
 $termsById = array_column($termsOptions, null, 'id');
 if (!isset($termsById[$termsSetId]) || pa_terms_clean((string)$termsById[$termsSetId]['body']) !== $termsText) {
     $termsSetId = 0;

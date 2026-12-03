@@ -1,9 +1,10 @@
 <?php
 declare(strict_types=1);
 
-// Document terms: a library of terms sets (global, per organization, per client) and a
-// snapshot on every document. A document with terms_snapshot=1 always prints its own
-// `terms`; older documents keep the previous live lookup until they are frozen.
+// Document terms: a library of terms sets (one global default per kind, one per organization,
+// one per client) and a snapshot on every document. A document with terms_snapshot=1 always
+// prints its own `terms`. Older documents keep the exact lookup their page used before, until
+// the first change to the global terms freezes them to what they show.
 
 const PA_TERMS_TABLES = ['quote' => ['quotes', 'quote_type'], 'contract' => ['contracts', 'contract_type'], 'invoice' => ['invoices', 'invoice_type']];
 const PA_TERMS_KINDS = ['regular' => 'Standard', 'long_term' => 'Recurring', 'on_demand' => 'As-needed'];
@@ -19,7 +20,7 @@ function pa_terms_clean(?string $text): string
     return mb_substr(trim(str_replace("\r\n", "\n", (string)$text)), 0, PA_TERMS_MAX);
 }
 
-/** The settings-file text for a kind; the old fallback before the library existed. */
+/** Settings text for a kind (blank Recurring/As-needed fall back to Standard). */
 function pa_terms_setting_text(array $appConfig, string $kind): string
 {
     $key = ['regular' => 'terms', 'long_term' => 'long_term_terms', 'on_demand' => 'on_demand_terms'][$kind];
@@ -42,77 +43,75 @@ function pa_terms_global_text(PDO $pdo, array $appConfig, string $kind): string
     return $set ? (string)$set['body'] : pa_terms_setting_text($appConfig, $kind);
 }
 
-/** What a not-yet-frozen document shows: project terms, its own terms, then the kind's global terms. */
-function pa_terms_legacy_text(PDO $pdo, array $appConfig, array $doc, string $kind): string
+/** Create the global sets from settings when missing. Idempotent and race-safe (unique default_for). */
+function pa_terms_seed_globals(PDO $pdo, array $appConfig): void
 {
-    $projectCode = (string)($doc['project_code'] ?? '');
-    if ($projectCode !== '') {
-        $stmt = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-        $stmt->execute([$projectCode]);
-        $projectTerms = pa_terms_clean((string)$stmt->fetchColumn());
-        if ($projectTerms !== '') {
-            return $projectTerms;
+    $insert = $pdo->prepare('INSERT IGNORE INTO terms_sets (name, body, scope, default_for) VALUES (?,?,"global",?)');
+    $standard = pa_terms_clean($appConfig['terms'] ?? '');
+    foreach (PA_TERMS_KINDS as $kind => $name) {
+        $body = $kind === 'regular' ? $standard : pa_terms_clean($appConfig[$kind . '_terms'] ?? '');
+        if ($kind === 'regular' || ($body !== '' && $body !== $standard)) {
+            $insert->execute([$name, $body, $kind]);
         }
     }
-    $own = pa_terms_clean($doc['terms'] ?? '');
-    return $own !== '' ? $own : pa_terms_global_text($pdo, $appConfig, $kind);
+}
+
+function pa_terms_project_text(PDO $pdo, string $projectCode): string
+{
+    if ($projectCode === '') {
+        return '';
+    }
+    $stmt = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
+    $stmt->execute([$projectCode]);
+    return trim((string)$stmt->fetchColumn());
+}
+
+/**
+ * What a not-yet-frozen document printed before the library, per page:
+ * project terms, then its own terms (recurring quotes never read theirs), then
+ * on_demand_terms for as-needed quotes and invoices, then the Standard setting.
+ * long_term_terms was never read.
+ */
+function pa_terms_legacy_text(PDO $pdo, array $appConfig, string $family, array $doc): string
+{
+    $type = (string)($doc[PA_TERMS_TABLES[$family][1]] ?? '');
+    $text = pa_terms_project_text($pdo, (string)($doc['project_code'] ?? ''));
+    if ($text === '' && !($family === 'quote' && $type === 'long_term')) {
+        $text = trim((string)($doc['terms'] ?? ''));
+    }
+    if ($text === '' && $type === 'on_demand' && $family !== 'contract') {
+        $text = trim((string)($appConfig['on_demand_terms'] ?? ''));
+    }
+    return $text !== '' ? $text : trim((string)($appConfig['terms'] ?? ''));
 }
 
 /** The terms a document prints. $family is quote, contract or invoice. */
 function pa_terms_document_text(PDO $pdo, array $appConfig, string $family, array $doc): string
 {
-    $kind = pa_terms_kind($doc[PA_TERMS_TABLES[$family][1]] ?? null);
     if (!empty($doc['terms_snapshot'])) {
         return pa_terms_clean($doc['terms'] ?? '');
     }
-    return pa_terms_legacy_text($pdo, $appConfig, $doc, $kind);
+    return pa_terms_legacy_text($pdo, $appConfig, $family, $doc);
 }
 
 /** True when a document's terms are not its kind's global default. */
 function pa_terms_is_custom(PDO $pdo, array $appConfig, string $family, array $doc, string $text): bool
 {
     $kind = pa_terms_kind($doc[PA_TERMS_TABLES[$family][1]] ?? null);
-    return $text !== pa_terms_global_text($pdo, $appConfig, $kind);
+    return pa_terms_clean($text) !== pa_terms_global_text($pdo, $appConfig, $kind);
 }
 
 /**
- * Create the global sets from the settings file the first time, then freeze every
- * existing document to the terms it shows today. Safe to call repeatedly.
+ * Write each unfrozen document's current terms into the document itself. Run with the
+ * settings as they are before any change to global terms; safe to repeat.
  */
-function pa_terms_library_ensure(PDO $pdo, array $appConfig): void
-{
-    if ((int)$pdo->query('SELECT COUNT(*) FROM terms_sets WHERE scope="global"')->fetchColumn() > 0) {
-        return;
-    }
-    $locked = (int)$pdo->query('SELECT GET_LOCK("pa_terms_library", 10)')->fetchColumn() === 1;
-    try {
-        if ((int)$pdo->query('SELECT COUNT(*) FROM terms_sets WHERE scope="global"')->fetchColumn() > 0) {
-            return;
-        }
-        pa_terms_freeze_documents($pdo, $appConfig);
-        $insert = $pdo->prepare('INSERT INTO terms_sets (name, body, scope, default_for) VALUES (?,?,"global",?)');
-        $standard = pa_terms_clean($appConfig['terms'] ?? '');
-        foreach (PA_TERMS_KINDS as $kind => $name) {
-            $body = $kind === 'regular' ? $standard : pa_terms_clean($appConfig[$kind . '_terms'] ?? '');
-            if ($kind === 'regular' || ($body !== '' && $body !== $standard)) {
-                $insert->execute([$name, $body, $kind]);
-            }
-        }
-    } finally {
-        if ($locked) {
-            $pdo->query('SELECT RELEASE_LOCK("pa_terms_library")');
-        }
-    }
-}
-
-/** Write each unfrozen document's current terms into the document itself. */
 function pa_terms_freeze_documents(PDO $pdo, array $appConfig): void
 {
     foreach (PA_TERMS_TABLES as $family => [$table, $typeColumn]) {
         $rows = $pdo->query("SELECT id, project_code, terms, {$typeColumn} FROM {$table} WHERE terms_snapshot = 0")->fetchAll(PDO::FETCH_ASSOC);
         $update = $pdo->prepare("UPDATE {$table} SET terms = ?, terms_snapshot = 1 WHERE id = ? AND terms_snapshot = 0");
         foreach ($rows as $row) {
-            $update->execute([pa_terms_legacy_text($pdo, $appConfig, $row, pa_terms_kind($row[$typeColumn] ?? null)), (int)$row['id']]);
+            $update->execute([pa_terms_legacy_text($pdo, $appConfig, $family, $row), (int)$row['id']]);
         }
     }
 }
@@ -127,67 +126,65 @@ function pa_terms_client_org_id(PDO $pdo, int $clientId): int
     return (int)$stmt->fetchColumn();
 }
 
-/** @return list<array<string,mixed>> sets offered on a document for this client: client's, organization's, then global. */
-function pa_terms_options(PDO $pdo, int $clientId, int $organizationId = 0): array
+/**
+ * @return list<array<string,mixed>> sets a document for this client may use: the client's,
+ * its organization's (always the client's own organization), then global.
+ */
+function pa_terms_options(PDO $pdo, int $clientId): array
 {
-    $organizationId = $organizationId > 0 ? $organizationId : pa_terms_client_org_id($pdo, $clientId);
     $stmt = $pdo->prepare('
         SELECT id, name, body, scope, default_for FROM terms_sets
         WHERE archived_at IS NULL AND (scope = "global" OR (scope = "client" AND client_id = ?) OR (scope = "organization" AND organization_id = ?))
-        ORDER BY FIELD(scope, "client", "organization", "global"), default_for IS NULL, name
+        ORDER BY CASE scope WHEN "client" THEN 0 WHEN "organization" THEN 1 ELSE 2 END, default_for IS NULL, name
     ');
-    $stmt->execute([$clientId, $organizationId]);
+    $stmt->execute([$clientId, pa_terms_client_org_id($pdo, $clientId)]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Default set for a new document: client, then organization, then the kind's global default. */
-function pa_terms_default_set(array $options, string $kind): ?array
+/**
+ * Starting terms for a new document: client set, organization set, project terms, then the
+ * kind's global default. Null when there is nothing to go on (no settings and no library).
+ * @return array{0:?int,1:string}|null [terms_set_id, terms]
+ */
+function pa_terms_default(PDO $pdo, array $appConfig, string $kind, int $clientId, string $projectCode = ''): ?array
 {
+    if ($appConfig) {
+        pa_terms_seed_globals($pdo, $appConfig);
+    }
+    $options = pa_terms_options($pdo, $clientId);
     foreach (['client', 'organization'] as $scope) {
         foreach ($options as $set) {
             if ($set['scope'] === $scope) {
-                return $set;
+                return [(int)$set['id'], pa_terms_clean((string)$set['body'])];
             }
         }
     }
-    $fallback = null;
-    foreach ($options as $set) {
-        if (($set['default_for'] ?? null) === $kind) {
-            return $set;
-        }
-        if (($set['default_for'] ?? null) === 'regular') {
-            $fallback = $set;
-        }
+    $project = pa_terms_project_text($pdo, $projectCode);
+    if ($project !== '') {
+        return [null, pa_terms_clean($project)];
     }
-    return $fallback;
+    $byKind = array_column(array_filter($options, static fn (array $s): bool => $s['scope'] === 'global'), null, 'default_for');
+    $set = $byKind[$kind] ?? $byKind['regular'] ?? null;
+    if ($set) {
+        return [(int)$set['id'], pa_terms_clean((string)$set['body'])];
+    }
+    return $appConfig ? [null, pa_terms_setting_text($appConfig, $kind)] : null;
 }
 
 /**
- * Terms for a document being saved: the posted set and text when the editor sent them,
- * otherwise the default for this client. Editing the text makes it the document's own
- * (no set). Project terms still win as the default when the project has them.
- * @return array{0:?int,1:string} [terms_set_id, terms]
+ * Terms for a document being saved: the posted set and text when the editor sent them
+ * (edited text is the document's own, with no set), otherwise the default.
+ * @return array{0:?int,1:string}|null
  */
-function pa_terms_from_post(PDO $pdo, array $appConfig, array $post, string $kind, int $clientId, int $organizationId = 0, string $projectCode = ''): array
+function pa_terms_from_post(PDO $pdo, array $appConfig, array $post, string $kind, int $clientId, string $projectCode = ''): ?array
 {
-    pa_terms_library_ensure($pdo, $appConfig);
-    $options = array_column(pa_terms_options($pdo, $clientId, $organizationId), null, 'id');
-    if (array_key_exists('terms_text', $post)) {
-        $text = pa_terms_clean((string)$post['terms_text']);
-        $setId = (int)($post['terms_set_id'] ?? 0);
-        $set = $options[$setId] ?? null;
-        return [$set && pa_terms_clean((string)$set['body']) === $text ? $setId : null, $text];
+    if (!array_key_exists('terms_text', $post)) {
+        return pa_terms_default($pdo, $appConfig, $kind, $clientId, $projectCode);
     }
-    if ($projectCode !== '') {
-        $stmt = $pdo->prepare('SELECT terms FROM project_meta WHERE project_code=?');
-        $stmt->execute([$projectCode]);
-        $projectTerms = pa_terms_clean((string)$stmt->fetchColumn());
-        if ($projectTerms !== '') {
-            return [null, $projectTerms];
-        }
-    }
-    $set = pa_terms_default_set(array_values($options), $kind);
-    return $set ? [(int)$set['id'], pa_terms_clean((string)$set['body'])] : [null, pa_terms_setting_text($appConfig, $kind)];
+    $text = pa_terms_clean((string)$post['terms_text']);
+    $setId = (int)($post['terms_set_id'] ?? 0);
+    $set = array_column(pa_terms_options($pdo, $clientId), null, 'id')[$setId] ?? null;
+    return [$set && pa_terms_clean((string)$set['body']) === $text ? $setId : null, $text];
 }
 
 /** Save the text as a client's or organization's own set (one each); never touches global sets. */
@@ -219,9 +216,12 @@ function pa_terms_copy(PDO $pdo, string $fromFamily, int $fromId, string $toFami
         ->execute([pa_terms_document_text($pdo, $appConfig, $fromFamily, $source), $source['terms_set_id'] ?? null, $toId]);
 }
 
-/** Store terms on a just-saved document. */
-function pa_terms_store(PDO $pdo, string $family, int $id, array $terms): void
+/** Store terms on a just-saved document; null (nothing to go on) leaves it unfrozen. */
+function pa_terms_store(PDO $pdo, string $family, int $id, ?array $terms): void
 {
+    if ($terms === null) {
+        return;
+    }
     [$table] = PA_TERMS_TABLES[$family];
     $pdo->prepare("UPDATE {$table} SET terms_set_id = ?, terms = ?, terms_snapshot = 1 WHERE id = ?")->execute([$terms[0], $terms[1], $id]);
 }
@@ -232,7 +232,7 @@ function pa_terms_store(PDO $pdo, string $family, int $id, array $terms): void
  */
 function pa_terms_sync_globals(PDO $pdo, array $oldConfig, array $newConfig): void
 {
-    pa_terms_library_ensure($pdo, $oldConfig);
+    pa_terms_freeze_documents($pdo, $oldConfig);
     $standard = pa_terms_clean($newConfig['terms'] ?? '');
     $upsert = $pdo->prepare('INSERT INTO terms_sets (name, body, scope, default_for) VALUES (?,?,"global",?) ON DUPLICATE KEY UPDATE body = VALUES(body), archived_at = NULL');
     $drop = $pdo->prepare('DELETE FROM terms_sets WHERE scope = "global" AND default_for = ?');

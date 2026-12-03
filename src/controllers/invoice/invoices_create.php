@@ -362,7 +362,7 @@ try {
         ? null
         : document_resolve_service_location($pdo,$client_id,$project_id,$jobId,$requestedServiceLocationId);
     $pdo->prepare('UPDATE invoices SET project_code=?,job_id=?,service_location_id=? WHERE id=?')->execute([$projectCode, $jobId, $serviceLocationId, $invoice_id]);
-    pa_terms_store($pdo, 'invoice', $invoice_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (int)$__orgId, (string)$projectCode));
+    pa_terms_store($pdo, 'invoice', $invoice_id, pa_terms_from_post($pdo, $appConfig, $_POST, 'regular', (int)$client_id, (string)$projectCode));
     $notes = trim((string)($_POST['project_notes'] ?? ''));
     if ($notes !== '' && $recipientPresentationMode !== PA_GENERAL_RECIPIENT_MODE) {
       $up = $pdo->prepare('INSERT INTO project_meta (project_code, client_id, notes) VALUES (?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id), notes=VALUES(notes)');

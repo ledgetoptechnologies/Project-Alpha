@@ -12,12 +12,12 @@ if ($clientId > 0 && !can_access_record($pdo, 'clients', $clientId, (int)($_SESS
     $clientId = 0;
 }
 $kind = pa_terms_kind($_GET['kind'] ?? null);
-pa_terms_library_ensure($pdo, $appConfig);
+$default = pa_terms_default($pdo, $appConfig, $kind, $clientId);
 $options = pa_terms_options($pdo, $clientId);
-$default = pa_terms_default_set($options, $kind);
 echo json_encode([
     'options' => array_map(static fn (array $set): array => ['id' => (int)$set['id'], 'name' => $set['name'], 'scope' => $set['scope'], 'body' => $set['body']], $options),
-    'default_id' => $default ? (int)$default['id'] : null,
+    'default_id' => $default[0] ?? null,
+    'default_text' => $default[1] ?? '',
     'global' => pa_terms_global_text($pdo, $appConfig, $kind),
     'organization_id' => pa_terms_client_org_id($pdo, $clientId) ?: null,
 ]);

@@ -406,8 +406,8 @@ if ($isInvoice) {
 <?php if (pa_autopay_enabled($appConfig)): ?><script src="<?php echo $e(asset_url('/assets/js/invoice-autopay-preview.js')); ?>" defer></script><?php endif; ?>
 <?php else: ?>
 <script src="<?php echo $e(asset_url('/assets/js/document-new.js')); ?>" defer></script>
-<script src="<?php echo $e(asset_url('/assets/js/terms-picker.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/document-billing-choice.js')); ?>" defer></script>
 <?php endif; ?>
+<script src="<?php echo $e(asset_url('/assets/js/terms-picker.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/document-recipient-presentation.js')); ?>" defer></script>
 <script src="<?php echo $e(asset_url('/assets/js/tax-lookup-control.js')); ?>" defer></script>
