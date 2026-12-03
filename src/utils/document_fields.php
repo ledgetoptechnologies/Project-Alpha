@@ -131,21 +131,19 @@ function renderDepositField($existingValues, $idSuffix = '')
     $depositType = $existingValues['deposit_type'] ?? 'none';
     $depositValue = $existingValues['deposit_value'] ?? '0';
 
-    $html = '<label id="depositTypeLabel' . htmlspecialchars($idSuffix) . '">';
-    $html .= '<div>Deposit Required</div>';
-    $html .= '<select id="depositType' . htmlspecialchars($idSuffix) . '" name="deposit_type" ';
-    $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+    $html = '<label class="field" id="depositTypeLabel' . htmlspecialchars($idSuffix) . '">';
+    $html .= '<span class="label">Deposit required</span>';
+    $html .= '<select class="input" id="depositType' . htmlspecialchars($idSuffix) . '" name="deposit_type">';
     $html .= '<option value="none"' . ($depositType === 'none' ? ' selected' : '') . '>None</option>';
     $html .= '<option value="percent"' . ($depositType === 'percent' ? ' selected' : '') . '>Percent</option>';
     $html .= '<option value="fixed"' . ($depositType === 'fixed' ? ' selected' : '') . '>Fixed $</option>';
     $html .= '</select>';
     $html .= '</label>';
 
-    $html .= '<label id="depositValueLabel' . htmlspecialchars($idSuffix) . '">';
-    $html .= '<div>Deposit Value</div>';
-    $html .= '<input id="depositValue' . htmlspecialchars($idSuffix) . '" type="number" step="0.01" ';
-    $html .= 'name="deposit_value" value="' . htmlspecialchars($depositValue) . '" ';
-    $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+    $html .= '<label class="field" id="depositValueLabel' . htmlspecialchars($idSuffix) . '">';
+    $html .= '<span class="label">Deposit value</span>';
+    $html .= '<input class="input" id="depositValue' . htmlspecialchars($idSuffix) . '" type="number" step="0.01" ';
+    $html .= 'name="deposit_value" value="' . htmlspecialchars($depositValue) . '">';
     $html .= '</label>';
 
     return $html;

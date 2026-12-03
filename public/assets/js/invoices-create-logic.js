@@ -174,6 +174,8 @@ if (window.ProjectAlpha && typeof window.ProjectAlpha.registerPage === 'function
 function loadProjectsForClientInv(clientId) {
     const projectSection = document.getElementById('projectSectionInv');
     const projectSelect = document.getElementById('projectSelectInv');
+    const projectError = document.getElementById('projectErrorInv');
+    if (projectError) projectError.hidden = true;
     if (!clientId) {
         if (projectSelect) projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
         if (projectSection) projectSection.style.display = 'none';
@@ -194,7 +196,7 @@ function loadProjectsForClientInv(clientId) {
                     option.textContent = project.name + ' (' + project.status.replace('_', ' ') + ')';
                     projectSelect.appendChild(option);
                 });
-                projectSection.style.display = 'block';
+                projectSection.style.display = '';
             } else {
                 projectSelect.value = '';
                 projectSection.style.display = 'none';
@@ -203,6 +205,7 @@ function loadProjectsForClientInv(clientId) {
         })
         .catch(() => {
             projectSection.style.display = 'none';
+            if (projectError) projectError.hidden = false;
             syncInvoiceProjectBillingPresentation();
         });
 }

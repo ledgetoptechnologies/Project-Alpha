@@ -18,12 +18,14 @@ function pa_project_client_org_id(PDO $pdo, int $clientId): ?int
 function pa_active_project_filter_for_client(PDO $pdo, int $clientId): array
 {
     $statusClause = 'p.status IN ("active","not_started") AND p.archived_at IS NULL';
+    // A client listed on a project's contacts belongs to it even when another client owns it.
+    $member = 'EXISTS (SELECT 1 FROM project_clients pc WHERE pc.project_id = p.id AND pc.client_id = ?)';
     $orgId = pa_project_client_org_id($pdo, $clientId);
     if ($orgId !== null) {
-        return [['p.organization_id = ?', $statusClause], [$orgId]];
+        return [["(p.organization_id = ? OR {$member})", $statusClause], [$orgId, $clientId]];
     }
 
-    return [['p.client_id = ?', '(p.organization_id IS NULL OR p.organization_id = 0)', $statusClause], [$clientId]];
+    return [["((p.client_id = ? AND (p.organization_id IS NULL OR p.organization_id = 0)) OR {$member})", $statusClause], [$clientId, $clientId]];
 }
 
 function pa_project_is_active_for_client(PDO $pdo, int $projectId, int $clientId, int $userId = 0): bool

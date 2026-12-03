@@ -1162,7 +1162,7 @@ body.nav-open{overflow:hidden}
 .doc-menu > summary{list-style:none}
 .doc-menu > summary::-webkit-details-marker{display:none}
 .doc-menu > summary::after{content:"\25BE";font-size:11px}
-.doc-menu[open] > .doc-actions{position:absolute;right:0;top:calc(100% + 4px);z-index:20;flex-direction:column;align-items:stretch;min-width:180px;padding:8px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.12)}
+.doc-menu[open] > .doc-actions{position:fixed;z-index:60;max-height:calc(100vh - 16px);overflow-y:auto;flex-direction:column;align-items:stretch;min-width:180px;padding:8px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.12)}
 .doc-menu .doc-actions .btn,.doc-menu .doc-actions button{width:100%;justify-content:flex-start}
 
 /* Document chain: quote -> contract -> invoices -> payments on every detail page */
@@ -1203,9 +1203,12 @@ a.doc-chain__step:hover{background:#f9fafb}
 }
 
 /* Billing redesign 3: one New form for quotes, contracts and invoices (document/new) */
-.doc-new{display:grid;gap:16px;max-width:960px}
+.doc-new{display:grid;gap:16px;max-width:1480px}
 .doc-new [hidden]{display:none!important}
 .doc-new-form{display:grid;gap:16px;min-width:0}
+.doc-new-main,.doc-new-side{display:grid;gap:16px;min-width:0;align-content:start}
+@media (min-width:1200px){.doc-new-form{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.doc-new-side{position:sticky;top:16px}.doc-new-side .doc-new-totals{justify-content:stretch}.doc-new-side .doc-new-totals > div{grid-template-columns:1fr auto}.doc-new-side .doc-new-actions > .btn{flex:1}}
+.doc-new-pricing{align-items:end}
 .doc-new-form .card-title{margin-bottom:12px}
 .doc-new-grid{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start}
 .doc-new-end{justify-content:flex-end;align-self:end}
@@ -1228,9 +1231,7 @@ a.doc-new-kind{border-style:dashed}
 .doc-new-item textarea{resize:vertical;min-height:42px}
 .doc-new-signature{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center}
 .doc-new-signature label{display:flex;align-items:center;gap:6px;font-size:13px}
-.doc-new-more > summary{cursor:pointer;font-weight:600}
-.doc-new-more[open] > summary{margin-bottom:12px}
-.doc-new-check{flex-direction:row;align-items:center;gap:8px;align-self:end;font-size:14px}
+.doc-new-check{display:flex;align-items:center;gap:8px;font-size:14px}
 .doc-new-totals{display:grid;gap:6px;justify-content:end;font-variant-numeric:tabular-nums}
 .doc-new-totals > div{display:grid;grid-template-columns:140px 120px;gap:16px;text-align:right}
 .doc-new-totals > div > span:first-child{color:var(--muted)}

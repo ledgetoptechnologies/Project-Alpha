@@ -106,9 +106,10 @@ final class TaxImportBackendTest extends TestCase
         $component = file_get_contents($this->root . '/src/views/components/tax_lookup_control.php');
         $script = file_get_contents($this->root . '/public/assets/js/tax-lookup-control.js');
         $lookup = file_get_contents($this->root . '/src/controllers/tax_lookup.php');
-        self::assertStringContainsString('pa-tax-lookup__input', (string)$component);
-        self::assertStringContainsString('padding:10px', (string)$component);
-        self::assertStringContainsString('padding-bottom:14px', (string)$component);
+        // Label and mode toggle share one header row so the label is never covered.
+        self::assertStringContainsString('pa-tax-lookup__head', (string)$component);
+        self::assertMatchesRegularExpression('/<label class="label" for="<\?php echo htmlspecialchars\(\$id/', (string)$component);
+        self::assertStringNotContainsString('position:absolute', (string)$component);
         self::assertStringContainsString('uniqueChoices', (string)$script);
         self::assertStringContainsString('fillZipFromSelectedClient', (string)$script);
         self::assertStringContainsString('data-tax-state-hint', (string)$script);
