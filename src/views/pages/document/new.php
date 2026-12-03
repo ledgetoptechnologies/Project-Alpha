@@ -53,21 +53,6 @@ $kinds = [
     'recurring' => ['Recurring service', 'Billed on a schedule until it ends.'],
     'as_needed' => ['As-needed', 'Agreed rates; you bill each visit.'],
 ];
-$flows = [
-    'quote' => [
-        'regular' => 'Client approves the quote → a contract and its one invoice are created.',
-        'long_term' => 'Client approves → a contract starts and invoices go out on the schedule below.',
-        'on_demand' => 'Client approves → an open contract; you create an invoice each time you do the work.',
-    ],
-    'contract' => [
-        'regular' => 'The contract’s one invoice is created with it, for the balance after any deposit.',
-        'long_term' => 'Client signs → invoices go out on the schedule below.',
-        'on_demand' => 'Client signs → an open contract; you create an invoice each time you do the work.',
-    ],
-    'invoice' => [
-        'regular' => 'A standalone invoice with no contract.',
-    ],
-];
 
 // Deposit sits under Pricing options; the other custom fields under Dates and terms.
 $depositEnabled = !$isInvoice && (bool)array_filter(getCustomFields($pdo, 'regular'), static fn (array $f): bool => !empty($f['is_builtin']) && $f['field_key'] === 'deposit');
@@ -112,25 +97,18 @@ if ($isInvoice) {
     <?php endif; ?>
     <div class="doc-new-main">
 
-    <div class="card">
-      <h3 class="card-title">What kind of work is this?</h3>
-      <div class="doc-new-kinds">
-        <?php foreach ($kinds as $key => [$title, $text]): ?>
-          <?php if ($isInvoice && $key !== 'one_time'): ?>
-            <a class="doc-new-kind" href="<?php echo $e(document_new_url('contract', $key, $projectQuery)); ?>"><strong><?php echo $e($title); ?></strong><span>Comes from a contract. Switch to Contract.</span></a>
-          <?php else: ?>
-            <label class="doc-new-kind"><input type="radio" name="doc_type" value="<?php echo $e(DOC_NEW_KIND_TYPES[$key]); ?>" <?php echo $key === $kind ? 'checked' : ''; ?>><strong><?php echo $e($title); ?></strong><span><?php echo $e($text); ?></span></label>
-          <?php endif; ?>
-        <?php endforeach; ?>
-      </div>
-      <?php foreach ($flows[$as] as $type => $text): ?>
-        <p class="doc-new-flow" data-kind-only="<?php echo $e($type); ?>"<?php echo $type === $docType ? '' : ' hidden'; ?>><?php echo $e($text); ?></p>
+    <div class="doc-new-kinds" role="radiogroup" aria-label="Kind of work">
+      <?php foreach ($kinds as $key => [$title, $text]): ?>
+        <?php if ($isInvoice && $key !== 'one_time'): ?>
+          <a class="doc-new-kind" href="<?php echo $e(document_new_url('contract', $key, $projectQuery)); ?>" title="Comes from a contract"><?php echo $e($title); ?></a>
+        <?php else: ?>
+          <label class="doc-new-kind" title="<?php echo $e($text); ?>"><input type="radio" name="doc_type" value="<?php echo $e(DOC_NEW_KIND_TYPES[$key]); ?>" <?php echo $key === $kind ? 'checked' : ''; ?>><?php echo $e($title); ?></label>
+        <?php endif; ?>
       <?php endforeach; ?>
     </div>
 
-    <div class="card">
-      <h3 class="card-title">Client and project</h3>
-      <div class="doc-new-grid">
+    <?php $issuerChoiceRow = []; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
+    <div class="doc-new-fields">
         <div data-document-recipient-picker>
           <label class="field" style="position:relative">
             <span class="label">Client</span>
@@ -143,11 +121,9 @@ if ($isInvoice) {
             <span>Include contact on document <small data-document-organization-name style="display:block;color:var(--muted)"></small></span>
           </label>
         </div>
-        <div<?php echo $isInvoice ? ' id="generalRecipientServiceLocation"' : ''; ?>>
-          <?php $documentServiceLocationId = 0; require __DIR__ . '/../../components/document_service_location_fields.php'; ?>
-        </div>
-      </div>
-      <div id="projectSection<?php echo $sfx; ?>" class="doc-new-grid" style="<?php echo $selectedProject ? '' : 'display:none'; ?>">
+        <?php echo render_tax_lookup_control('taxPercent' . $sfx, 'tax_percent', 0.0); ?>
+      <div>
+      <div id="projectSection<?php echo $sfx; ?>" style="<?php echo $selectedProject ? '' : 'display:none'; ?>">
         <label class="field">
           <span class="label">Project</span>
           <select id="projectSelect<?php echo $sfx; ?>" class="input" name="project_id">
@@ -161,16 +137,8 @@ if ($isInvoice) {
         </label>
       </div>
       <p id="projectError<?php echo $sfx; ?>" class="alert alert-danger" role="alert" hidden>Could not load this client's projects. Try choosing the client again.</p>
-      <div>
         <button type="button" id="createProjectBtn<?php echo $sfx; ?>" class="btn btn-sm">+ New project for this client</button>
       </div>
-      <?php $issuerChoiceRow = []; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
-    </div>
-
-    <div class="card">
-      <h3 class="card-title">Pricing options</h3>
-      <div class="doc-new-grid doc-new-pricing">
-        <?php echo render_tax_lookup_control('taxPercent' . $sfx, 'tax_percent', 0.0); ?>
         <label class="field"><span class="label">Discount type</span>
           <select id="discountType<?php echo $sfx; ?>" class="input" name="discount_type">
             <option value="none">None</option>
@@ -182,9 +150,11 @@ if ($isInvoice) {
           <input id="discountValue<?php echo $sfx; ?>" class="input" type="number" step="0.01" name="discount_value" value="0">
         </label>
         <?php if ($depositEnabled) echo renderDepositField([]); ?>
-      </div>
-      <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
+        <div<?php echo $isInvoice ? ' id="generalRecipientServiceLocation"' : ''; ?>>
+          <?php $documentServiceLocationId = 0; require __DIR__ . '/../../components/document_service_location_fields.php'; ?>
+        </div>
     </div>
+    <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
 
     <?php if (!$isInvoice): ?>
     <div class="card" data-kind-only="long_term"<?php echo $docType === 'long_term' ? '' : ' hidden'; ?>>
@@ -274,8 +244,7 @@ if ($isInvoice) {
     <?php endif; ?>
 
     <?php if ($isInvoice || $customFieldsHtml !== ''): ?>
-    <div class="card" id="termsCard<?php echo $sfx; ?>">
-      <h3 class="card-title">Dates and terms</h3>
+    <div class="doc-new-fields" id="termsCard<?php echo $sfx; ?>">
       <?php if ($isInvoice): ?>
         <div class="doc-new-grid">
           <label class="field"><span class="label">Due date</span>
@@ -286,8 +255,6 @@ if ($isInvoice) {
       <div id="customFieldsContainer<?php echo $sfx; ?>"><?php echo $customFieldsHtml; ?></div>
     </div>
     <?php endif; ?>
-
-    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsProjectId = (int)($selectedProject['id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
 
     <?php if ($isInvoice): ?>
     <section class="card invoice-item-editor" aria-labelledby="invoiceItemsHeading">
@@ -319,6 +286,8 @@ if ($isInvoice) {
     <label class="field"><span class="label">Job notes (internal, shared across related documents)</span>
       <textarea class="input" name="project_notes" rows="3" placeholder="Not shown on the client PDF"></textarea>
     </label>
+
+    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsProjectId = (int)($selectedProject['id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
 
     <?php if ($as === 'contract'): ?>
     <div class="card">
