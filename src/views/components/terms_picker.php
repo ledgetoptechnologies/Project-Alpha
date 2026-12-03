@@ -13,7 +13,7 @@ if ($termsDoc) {
     $termsText = pa_terms_document_text($pdo, $appConfig, $termsFamily, $termsDoc);
     $termsSetId = (int)($termsDoc['terms_set_id'] ?? 0);
 } else {
-    [$termsSetId, $termsText] = pa_terms_default($pdo, $appConfig, $termsKind, $termsClientId);
+    [$termsSetId, $termsText] = pa_terms_default($pdo, $appConfig, $termsKind, $termsClientId, '', (int)($termsProjectId ?? 0));
 }
 $termsOptions = pa_terms_options($pdo, $termsClientId);
 $termsById = array_column($termsOptions, null, 'id');
@@ -24,7 +24,7 @@ $termsGlobal = pa_terms_global_text($pdo, $appConfig, $termsKind);
 $termsScopeLabel = ['client' => 'Client', 'organization' => 'Organization', 'global' => 'Default'];
 $termsEsc = static fn ($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
-<section class="card terms-picker" data-terms-picker data-kind="<?php echo $termsEsc($termsKind); ?>" data-client-id="<?php echo $termsClientId ?: ''; ?>" data-csrf="<?php echo $termsEsc(csrf_token()); ?>" aria-labelledby="termsPickerHeading">
+<section class="card terms-picker" data-terms-picker <?php echo $termsDoc ? '' : 'data-new '; ?>data-kind="<?php echo $termsEsc($termsKind); ?>" data-client-id="<?php echo $termsClientId ?: ''; ?>" data-csrf="<?php echo $termsEsc(csrf_token()); ?>" aria-labelledby="termsPickerHeading">
   <div class="terms-picker__head">
     <h3 class="card-title" id="termsPickerHeading">Terms</h3>
     <span class="badge badge-warning" data-terms-custom <?php echo $termsText === $termsGlobal ? 'hidden' : ''; ?>>Differs from default</span>

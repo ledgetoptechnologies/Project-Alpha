@@ -67,14 +67,18 @@
 
         function load(clientId, selectId) {
             root.dataset.clientId = clientId || '';
-            return fetch('/?page=document/terms-options&kind=' + encodeURIComponent(root.dataset.kind) + '&client_id=' + encodeURIComponent(clientId || ''), { credentials: 'same-origin' })
+            var projectSelect = (root.closest('form') || document).querySelector('select[name="project_id"]');
+            return fetch('/?page=document/terms-options&kind=' + encodeURIComponent(root.dataset.kind) + '&client_id=' + encodeURIComponent(clientId || '') + '&project_id=' + encodeURIComponent(projectSelect ? projectSelect.value : ''), { credentials: 'same-origin' })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
                     data = res;
                     render(selectId || res.default_id, !!selectId, res.default_text);
                 });
         }
-        root._termsPicker = { setClient: function (id) { if (String(id || '') !== root.dataset.clientId) load(id); } };
+        root._termsPicker = {
+            setClient: function (id) { if (String(id || '') !== root.dataset.clientId) load(id); },
+            setProject: function () { if (root.dataset.clientId) load(root.dataset.clientId); }
+        };
         refresh();
     }
 
@@ -85,7 +89,10 @@
     };
     function start() { document.querySelectorAll('[data-terms-picker]').forEach(init); }
     document.addEventListener('change', function (event) {
-        if (event.target.matches && event.target.matches('[data-document-client-id]')) window.TermsPicker.setClient(event.target.value);
+        if (!event.target.matches) return;
+        if (event.target.matches('[data-document-client-id]')) window.TermsPicker.setClient(event.target.value);
+        // Only the New page has no saved terms yet; a picked project can bring its old Job Terms.
+        if (event.target.matches('select[name="project_id"]')) document.querySelectorAll('[data-terms-picker][data-new]').forEach(function (root) { root._termsPicker.setProject(); });
     });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

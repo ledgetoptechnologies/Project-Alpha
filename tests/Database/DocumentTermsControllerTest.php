@@ -113,6 +113,22 @@ final class DocumentTermsControllerTest extends TestCase
         self::assertSame('Private client terms', $asAdmin['body']['default_text']);
     }
 
+    public function testOptionsUseTheSelectedProjectOnlyWhenTheClientMayUseIt(): void
+    {
+        $this->pdo->prepare("INSERT INTO projects (client_id, name, status) VALUES (?, 'Synthetic terms project', 'active')")->execute([$this->clients['own']]);
+        $project = (int)$this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO project_meta (project_id, client_id, terms) VALUES (?,?,?)')->execute([$project, $this->clients['own'], 'Old job terms']);
+        try {
+            $get = ['client_id' => $this->clients['own'], 'kind' => 'regular', 'project_id' => $project];
+            self::assertSame('Old job terms', $this->call('document/terms_options.php', 'admin', [], $get)['body']['default_text']);
+            $get['client_id'] = $this->clients['other'];
+            self::assertNotSame('Old job terms', $this->call('document/terms_options.php', 'admin', [], $get)['body']['default_text'], 'a project of another client is ignored');
+        } finally {
+            $this->pdo->prepare('DELETE FROM project_meta WHERE project_id=?')->execute([$project]);
+            $this->pdo->prepare('DELETE FROM projects WHERE id=?')->execute([$project]);
+        }
+    }
+
     public function testEditingAContractKeepsItsTerms(): void
     {
         $post = ['client_id' => $this->clients['own'], 'billing_mode' => 'standard', 'discount_type' => 'none', 'discount_value' => '0', 'tax_percent' => '0',

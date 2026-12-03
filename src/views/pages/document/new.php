@@ -279,7 +279,7 @@ if ($isInvoice) {
     </div>
     <?php endif; ?>
 
-    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
+    <?php $termsFamily = $as; $termsKind = $docType; $termsClientId = (int)($selectedProject['client_id'] ?? 0); $termsProjectId = (int)($selectedProject['id'] ?? 0); $termsDoc = null; require __DIR__ . '/../../components/terms_picker.php'; ?>
 
     <?php if ($isInvoice): ?>
     <section class="card invoice-item-editor" aria-labelledby="invoiceItemsHeading">

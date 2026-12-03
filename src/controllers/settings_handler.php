@@ -306,11 +306,6 @@ if ($isDocumentsQuoteTab || isset($_POST['quotes_show_terms'])) {
     $settings['quotes_show_terms'] = !empty($_POST['quotes_show_terms']) ? 1 : 0;
 }
 
-// On-demand document terms (new)
-if (isset($_POST['on_demand_terms'])) {
-    $od = trim((string)$_POST['on_demand_terms']);
-    $settings['on_demand_terms'] = $od !== '' ? mb_substr($od, 0, 20000) : null;
-}
 // Billing defaults
 if (isset($_POST['net_terms_days'])) {
     $n = (int)$_POST['net_terms_days'];

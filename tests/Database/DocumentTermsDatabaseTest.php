@@ -157,6 +157,21 @@ final class DocumentTermsDatabaseTest extends TestCase
         self::assertNull(pa_terms_default($this->pdo, [], 'regular', $this->client()));
     }
 
+    public function testAProjectPickedOnTheNewPageBringsItsOldJobTerms(): void
+    {
+        $client = $this->client();
+        $config = ['terms' => 'Standard'];
+        $this->pdo->prepare("INSERT INTO projects (client_id, name, status) VALUES (?, 'Synthetic terms project', 'active')")->execute([$client]);
+        $project = (int)$this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO quotes (client_id, status, quote_type, project_id, project_code) VALUES (?, "draft", "regular", ?, ?)')->execute([$client, $project, 'SYN-TERMS-3']);
+        $this->pdo->prepare('INSERT INTO project_meta (project_code, client_id, terms) VALUES (?,?,?)')->execute(['SYN-TERMS-3', $client, 'Old job terms']);
+
+        self::assertSame('Standard', pa_terms_default($this->pdo, $config, 'regular', $client)[1]);
+        self::assertSame([null, 'Old job terms'], pa_terms_default($this->pdo, $config, 'regular', $client, '', $project));
+        $clientSet = pa_terms_save_scoped($this->pdo, 'client', $client, 'Client', 'Client terms', 0);
+        self::assertSame([$clientSet, 'Client terms'], pa_terms_default($this->pdo, $config, 'regular', $client, '', $project), 'client terms still come first');
+    }
+
     public function testGlobalSetsCannotBeSavedThroughTheScopedPath(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -66,6 +66,22 @@ function pa_terms_project_text(PDO $pdo, string $projectCode): string
     return trim((string)$stmt->fetchColumn());
 }
 
+/** A project's old Job Terms: the newest non-empty ones on the project or on any of its quotes or contracts. */
+function pa_terms_project_text_for_project(PDO $pdo, int $projectId): string
+{
+    if ($projectId <= 0) {
+        return '';
+    }
+    $stmt = $pdo->prepare('
+        SELECT terms FROM project_meta
+        WHERE TRIM(COALESCE(terms, "")) <> "" AND (project_id = ? OR project_code IN (
+            SELECT project_code FROM quotes WHERE project_id = ? UNION SELECT project_code FROM contracts WHERE project_id = ?))
+        ORDER BY updated_at DESC, id DESC LIMIT 1
+    ');
+    $stmt->execute([$projectId, $projectId, $projectId]);
+    return trim((string)$stmt->fetchColumn());
+}
+
 /**
  * What a not-yet-frozen document printed before the library, per page:
  * project terms, then its own terms (recurring quotes never read theirs), then
@@ -146,7 +162,7 @@ function pa_terms_options(PDO $pdo, int $clientId): array
  * kind's global default. Null when there is nothing to go on (no settings and no library).
  * @return array{0:?int,1:string}|null [terms_set_id, terms]
  */
-function pa_terms_default(PDO $pdo, array $appConfig, string $kind, int $clientId, string $projectCode = ''): ?array
+function pa_terms_default(PDO $pdo, array $appConfig, string $kind, int $clientId, string $projectCode = '', int $projectId = 0): ?array
 {
     if ($appConfig) {
         pa_terms_seed_globals($pdo, $appConfig);
@@ -159,7 +175,7 @@ function pa_terms_default(PDO $pdo, array $appConfig, string $kind, int $clientI
             }
         }
     }
-    $project = pa_terms_project_text($pdo, $projectCode);
+    $project = $projectCode !== '' ? pa_terms_project_text($pdo, $projectCode) : pa_terms_project_text_for_project($pdo, $projectId);
     if ($project !== '') {
         return [null, pa_terms_clean($project)];
     }
