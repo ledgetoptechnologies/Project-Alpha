@@ -37,6 +37,14 @@ if ($selectedProjectId > 0) {
     ');
     $projectStmt->execute([$selectedProjectId]);
     $selectedProject = $projectStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    // Same rule as the terms options and project picker: a project this user may see, for a client they may open.
+    require_once __DIR__ . '/../../../utils/project_selection.php';
+    $selectedUserId = (int)($_SESSION['user']['id'] ?? 0);
+    $selectedClientId = (int)($selectedProject['client_id'] ?? 0);
+    if ($selectedProject && ($selectedClientId <= 0 || !can_access_record($pdo, 'clients', $selectedClientId, $selectedUserId)
+        || !pa_project_is_active_for_client($pdo, (int)$selectedProject['id'], $selectedClientId, $selectedUserId))) {
+        $selectedProject = null;
+    }
 }
 $projectQuery = $selectedProject ? ['project_id' => (int)$selectedProject['id']] : [];
 

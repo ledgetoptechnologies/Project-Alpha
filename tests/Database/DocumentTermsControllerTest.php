@@ -64,6 +64,7 @@ final class DocumentTermsControllerTest extends TestCase
             . '$_GET=' . var_export($get, true) . ';'
             . ($post ? '$_POST=' . var_export($post + ['csrf' => $csrf], true) . ';$_SERVER["REQUEST_METHOD"]="POST";' : '$_SERVER["REQUEST_METHOD"]="GET";')
             . 'require ' . var_export($root . '/src/config/db.php', true) . ';require ' . var_export($root . '/src/config/app.php', true) . ';'
+            . 'require_once ' . var_export($root . '/src/utils/csrf.php', true) . ';require_once ' . var_export($root . '/src/utils/app_version.php', true) . ';'
             . '$appConfig["terms"]="Standard terms";$appConfig["email_provider"]="disabled";'
             . 'register_shutdown_function(static function(){file_put_contents(' . var_export($response, true) . ',(string)http_response_code());});'
             . 'require ' . var_export($root . '/src/controllers/' . $controller, true) . ';';
@@ -149,5 +150,22 @@ final class DocumentTermsControllerTest extends TestCase
         $this->call('contract/contracts_update.php', 'admin', ['id' => $contract['id']] + $edit);
         $stmt->execute([$this->clients['own']]);
         self::assertSame('Agreed contract terms', $stmt->fetch(PDO::FETCH_ASSOC)['terms'], 'a save without the Terms card keeps the terms');
+    }
+
+    public function testNewPageUsesAPreselectedProjectOnlyWhenTheUserMayUseIt(): void
+    {
+        $this->pdo->prepare("INSERT INTO projects (client_id, name, status) VALUES (?, 'Synthetic terms project', 'active')")->execute([$this->clients['other']]);
+        $project = (int)$this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO project_meta (project_id, client_id, terms) VALUES (?,?,?)')->execute([$project, $this->clients['other'], 'Private job terms']);
+        try {
+            $page = fn (string $role): string => (string)$this->call('../views/pages/document/new.php', $role, [], ['as' => 'quote', 'project_id' => $project])['body']['raw'];
+            self::assertStringContainsString('Private job terms', $page('admin'), 'an admin may start from any active project');
+            $denied = $page('employee');
+            self::assertStringNotContainsString('Private job terms', $denied, 'a project of another client brings no terms');
+            self::assertStringNotContainsString('Synthetic terms project', $denied);
+        } finally {
+            $this->pdo->prepare('DELETE FROM project_meta WHERE project_id=?')->execute([$project]);
+            $this->pdo->prepare('DELETE FROM projects WHERE id=?')->execute([$project]);
+        }
     }
 }

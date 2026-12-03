@@ -10,6 +10,8 @@
         var status = root.querySelector('[data-terms-status]');
         var orgButton = root.querySelector('[data-terms-save="organization"]');
         var data = JSON.parse(root.querySelector('[data-terms-data]').textContent || '{}');
+        // Only text the user typed (or a saved document's own text) survives a client or project change.
+        var edited = !root.hasAttribute('data-new') && select.value === '' && clean(text.value) !== '';
 
         function body(id) {
             var set = (data.options || []).filter(function (s) { return String(s.id) === String(id); })[0];
@@ -21,7 +23,6 @@
             root.querySelectorAll('[data-terms-save]').forEach(function (b) { b.disabled = !root.dataset.clientId; });
         }
         function render(defaultId, force, defaultText) {
-            var keep = select.value === '' && clean(text.value) !== '';
             select.querySelectorAll('option[value]:not([value=""])').forEach(function (o) { o.remove(); });
             (data.options || []).forEach(function (s) {
                 var o = document.createElement('option');
@@ -30,9 +31,10 @@
                 select.appendChild(o);
             });
             // An edited document keeps its text; otherwise it follows the client's default.
-            if (force || !keep) {
+            if (force || !edited) {
                 if (defaultId != null) { select.value = String(defaultId); text.value = body(defaultId); }
                 else { select.value = ''; text.value = defaultText || ''; }
+                edited = false;
             }
             refresh();
         }
@@ -40,9 +42,11 @@
         select.addEventListener('change', function () {
             var b = body(select.value);
             if (b !== null) text.value = b;
+            edited = false;
             refresh();
         });
         text.addEventListener('input', function () {
+            edited = true;
             if (select.value && clean(body(select.value)) !== clean(text.value)) select.value = '';
             refresh();
         });
