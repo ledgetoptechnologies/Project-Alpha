@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 // Expects item, lines, invoiceSectionIndex and invoiceSectionTotalRows.
 $invoiceSectionBackground = $invoiceSectionIndex % 2 === 0 ? '#ffffff' : '#f3f4f6';
 $keepInvoiceSectionTogether = count($lines) <= 4;
