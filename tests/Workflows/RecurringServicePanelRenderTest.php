@@ -30,7 +30,7 @@ final class RecurringServicePanelRenderTest extends TestCase
     {
         $html = $this->render([['id'=>3, 'recurring_service_id'=>9, 'state'=>'approved', 'effective_date'=>'2027-01-01', 'new_values'=>json_encode(['amount'=>'100.00','billing_interval_count'=>1,'billing_interval_unit'=>'month'])]]);
         self::assertStringContainsString('$1,200.00', $html);
-        self::assertStringContainsString('Scheduled change', $html);
+        self::assertStringContainsString('Takes effect on ', $html);
         self::assertStringContainsString('$100.00 every 1 month', $html);
         self::assertStringContainsString('Hosting &lt;unsafe&gt;', $html);
         self::assertStringNotContainsString('name="service_id" value="9"><input type="hidden" name="generation_key"', $html);
@@ -89,7 +89,7 @@ final class RecurringServicePanelRenderTest extends TestCase
             'rate_basis'=>'monthly', 'effective_until'=>'2027-06-30', 'billing_anchor_date'=>'2027-01-01',
         ])];
         $html = $this->render([$change], 'per_invoice', ['effective_until'=>'2027-06-30']);
-        self::assertStringContainsString('Scheduled change', $html);
+        self::assertStringContainsString('Takes effect on ', $html);
         self::assertStringNotContainsString('so it will not be charged', $html);
     }
 

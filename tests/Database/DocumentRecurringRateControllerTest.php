@@ -280,4 +280,30 @@ final class DocumentRecurringRateControllerTest extends TestCase
         self::assertSame($renewal,$change['effective_date']);self::assertSame('approved',$change['state']);
         self::assertSame('100.01',json_decode($change['new_values'],true)['amount']);
     }
+
+    public function testApprovingAnUpgradeBillsTheRestOfThePeriodOnce(): void
+    {
+        $result = $this->post('contract/long_term_contracts_create.php',$this->basePost());
+        $contracts = $this->rows('contracts');self::assertCount(1,$contracts,$result['log']);$id = (int)$contracts[0]['id'];
+        $start = date('Y-m-d',strtotime('-10 days'));$renewal = date('Y-m-d',strtotime($start.' +1 month'));
+        $this->pdo->prepare('UPDATE contracts SET status="active",signed_pdf_path="synthetic.pdf",next_invoice_date=? WHERE id=?')->execute([$renewal,$id]);
+        $this->pdo->prepare('UPDATE contract_recurring_services SET status="active",approval_status="approved",rate_basis="per_period",monthly_rate=NULL,amount=75,billing_interval_unit="month",effective_from=?,billing_anchor_date=?,next_invoice_date=? WHERE contract_id=?')->execute([$start,$start,$renewal,$id]);
+        $service = $this->service($id);
+        $this->pdo->prepare('INSERT INTO invoices (contract_id,client_id,invoice_type,subtotal,total,balance_due,status) VALUES (?,?,"long_term",75,75,75,"unpaid")')->execute([$id,$this->client]);
+        $this->pdo->prepare('INSERT INTO recurring_invoice_coverage (recurring_service_id,invoice_id,coverage_start,coverage_end,rate_basis,amount,schedule_snapshot) VALUES (?,?,?,?,"per_period",75,"{}")')->execute([$service['id'],(int)$this->pdo->lastInsertId(),$start,$renewal]);
+
+        $post = ['contract_id'=>$id,'service_id'=>$service['id'],'name'=>$service['name'],'amount'=>'350','rate_basis'=>'per_period','billing_interval_count'=>1,'billing_interval_unit'=>'month','effective_from'=>$renewal,'next_invoice_date'=>$renewal];
+        $result = $this->post('contract/long_term_recurring_service_save.php',$post);
+        $change = $this->pdo->prepare('SELECT * FROM contract_recurring_service_changes WHERE contract_id=?');$change->execute([$id]);$queued = $change->fetch(PDO::FETCH_ASSOC);
+        self::assertSame(['pending','upgrade'],[$queued['state'] ?? null,$queued['kind'] ?? null],$result['log']);
+        $prorations = $this->pdo->prepare('SELECT i.subtotal,c.coverage_start,c.coverage_end FROM recurring_invoice_coverage c JOIN invoices i ON i.id=c.invoice_id WHERE c.recurring_service_id=? AND c.source="proration"');
+        $prorations->execute([$service['id']]);self::assertSame([],$prorations->fetchAll(PDO::FETCH_ASSOC),'nothing is billed before the client approves');
+
+        $approve = ['contract_id'=>$id,'service_id'=>$service['id'],'change_id'=>$queued['id'],'service_action'=>'approve_change'];
+        $result = $this->post('contract/long_term_recurring_service_action.php',$approve);
+        $expected = pa_recurring_rate_money(pa_recurring_proration_minor(7500,35000,$start,$renewal,date('Y-m-d')));
+        $prorations->execute([$service['id']]);
+        self::assertSame([['subtotal'=>$expected,'coverage_start'=>date('Y-m-d'),'coverage_end'=>$renewal]],$prorations->fetchAll(PDO::FETCH_ASSOC),$result['log']);
+        self::assertSame('75.00',$this->service($id)['amount'],'the new rate starts at renewal');
+    }
 }

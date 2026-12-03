@@ -37,6 +37,15 @@ try {
     $scheduledChange = null;
     if (in_array($action, ['approve_change','cancel_change'], true)) {
         $scheduledChange = pa_recurring_service_change_action($pdo, $service, (int)($_POST['change_id'] ?? 0), $action);
+        if ($action === 'approve_change' && ($appConfig['recurring_proration_policy'] ?? 'immediate_upgrade') === 'immediate_upgrade') {
+            $proration = pa_recurring_upgrade_proration($pdo, $service, json_decode($scheduledChange['new_values'], true, 32, JSON_THROW_ON_ERROR), date('Y-m-d'));
+            if ($proration !== null) {
+                $prorationInvoiceId = generate_recurring_proration_invoice($pdo, $contractId, $serviceId, (float)$proration['amount'], $proration['description'], $appConfig, hash('sha256', 'recurring-proration-change:' . (int)$scheduledChange['id']));
+                pa_recurring_record_proration_coverage($pdo, $service, (int)$prorationInvoiceId, $proration['amount'], $proration['start'], $proration['end']);
+                pa_recurring_service_record_amendment($pdo, $contractId, $serviceId, 'proration', 'approved', date('Y-m-d'), 'Prorated charge created for ' . (string)$service['name'], null,
+                    ['invoice_id' => $prorationInvoiceId, 'subtotal' => $proration['amount']], $scheduledChange['signed_document_path'] ?? null, (int)($_SESSION['user']['id'] ?? 0) ?: null);
+            }
+        }
         $type = 'service_updated';
         $approval = $action === 'approve_change' ? 'approved' : 'rejected';
         $summaryVerb = $action === 'approve_change' ? 'Approved scheduled change for' : 'Cancelled scheduled change for';

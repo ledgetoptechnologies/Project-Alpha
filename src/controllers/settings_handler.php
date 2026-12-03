@@ -755,6 +755,9 @@ if ($isBillingTab || isset($_POST['processor_import_standalone_income']) || isse
     $settings['processor_import_standalone_income'] = !empty($_POST['processor_import_standalone_income']) ? 1 : 0;
     $settings['processor_import_auto_create_clients'] = !empty($_POST['processor_import_auto_create_clients']) ? 1 : 0;
 }
+if ($isBillingTab && isset($_POST['recurring_proration_policy'])) {
+    $settings['recurring_proration_policy'] = $_POST['recurring_proration_policy'] === 'manual' ? 'manual' : 'immediate_upgrade';
+}
 
 // Stripe settings — save encrypted to app_config DB table (NOT to .env file)
 // This allows users to enter Stripe keys via the UI without needing to edit .env

@@ -25,7 +25,9 @@ $effectiveFrom = trim((string)($_POST['effective_from'] ?? date('Y-m-d')));
 $effectiveUntil = trim((string)($_POST['effective_until'] ?? '')) ?: null;
 $nextInvoiceDate = trim((string)($_POST['next_invoice_date'] ?? $effectiveFrom));
 $approved = !empty($_POST['client_approved']);
-$prorationAmount = round(max(0, (float)($_POST['proration_amount'] ?? 0)), 2);
+$prorationRaw = trim((string)($_POST['proration_amount'] ?? ''));
+$prorationAmount = round(max(0, (float)$prorationRaw), 2);
+$prorationSpan = null;
 $prorationDescription = trim((string)($_POST['proration_description'] ?? ''));
 $sendProration = !empty($_POST['send_proration']);
 $prorationRequestKey=strtolower(trim((string)($_POST['generation_key']??'')));
@@ -133,6 +135,17 @@ try {
             'rate_basis' => $rateBasis, 'monthly_rate' => $monthlyRate,
         ]);
         pa_recurring_service_queue_change($pdo, $oldService, pa_recurring_service_snapshot($newService), $approved, $addendumUrl, $userId);
+        // Upgrades are prorated for the rest of the billed period and billed now; a typed amount overrides, 0 skips.
+        if ($approved && $prorationRaw === '' && ($appConfig['recurring_proration_policy'] ?? 'immediate_upgrade') === 'immediate_upgrade') {
+            $prorationSpan = pa_recurring_upgrade_proration($pdo, $oldService, $newService, date('Y-m-d'));
+            if ($prorationSpan !== null) {
+                $prorationAmount = (float)$prorationSpan['amount'];
+                $prorationDescription = $prorationDescription ?: $prorationSpan['description'];
+            }
+        } elseif ($prorationAmount > 0) {
+            $prorationSpan = pa_recurring_proration_span($pdo, $oldService, date('Y-m-d'));
+            if ($prorationSpan === null) throw new DomainException('The current period has not been billed, so there is nothing to prorate.');
+        }
     } else {
         if ($nextInvoiceDate < $effectiveFrom) throw new DomainException('The first invoice date cannot precede the service start date.');
         $billingAnchorDate = $rateBasis === 'monthly' ? $nextInvoiceDate : null;
@@ -176,6 +189,9 @@ try {
             $appConfig,
             $prorationGenerationKey
         );
+        if ($prorationSpan !== null) {
+            pa_recurring_record_proration_coverage($pdo, $oldService, $prorationInvoiceId, pa_recurring_rate_money((int)round($prorationAmount * 100)), $prorationSpan['start'], $prorationSpan['end']);
+        }
         pa_recurring_service_record_amendment(
             $pdo, $contractId, $serviceId, 'proration', 'approved', date('Y-m-d'),
             'Prorated charge created for ' . $name, null,
