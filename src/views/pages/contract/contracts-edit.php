@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../../config/db.php';
 require_once __DIR__ . '/../../../config/app.php';
 require_once __DIR__ . '/../../../utils/document_fields.php';
+require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../../utils/acl.php';
 require_once __DIR__ . '/../../../services/DocumentPolicy.php';
 require_once __DIR__ . '/../../../utils/project_selection.php';
@@ -34,9 +35,9 @@ if ($isLongTermContract) {
     $baseRecurringService = null;
   }
 }
-$items = $pdo->prepare('SELECT * FROM contract_items WHERE contract_id=? AND is_travel=0');
+$items = $pdo->prepare('SELECT * FROM contract_items WHERE contract_id=? AND is_travel=0 ORDER BY sort_order, id');
 $items->execute([$id]);
-$items = $items->fetchAll(PDO::FETCH_ASSOC);
+$items = invoice_items_in_display_order($items->fetchAll(PDO::FETCH_ASSOC));
 $projectOptions = [];
 if (!empty($contract['client_id'])) {
   try {
@@ -350,7 +351,7 @@ try {
         <div style="font-size:13px;color:#6b7280;margin-bottom:8px">For recurring amount contracts, items are optional. For fixed total contracts, items define the contract total.</div>
       <?php endif; ?>
 
-      <div id="itemsCo" style="display:grid;gap:8px"></div>
+      <div class="invoice-item-editor"><div id="itemsCo" class="invoice-item-editor__rows"></div></div>
       <button id="addItemBtn" type="button" style="margin-top:6px;padding:8px 12px;border-radius:8px;border:1px solid #ddd;background:#fff">+ Add Item</button>
     </div>
 
@@ -422,9 +423,10 @@ try {
 </section>
 
 <div id="contract-items-data" type="application/json" style="display:none">
-  <?php echo json_encode($items) ?>
+  <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_AMP) ?>
 </div>
 
+<script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-item-editor.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/contracts-edit-logic.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-recipient-presentation.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/tax-lookup-control.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>

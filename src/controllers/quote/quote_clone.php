@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../utils/acl.php';
 require_once __DIR__ . '/../../utils/mileage.php';
 require_once __DIR__ . '/../../utils/quote_numbers.php';
@@ -24,7 +25,7 @@ try{
   $insert=$pdo->prepare('INSERT INTO quotes (`'.implode('`,`',$copyColumns).'`) VALUES ('.$placeholders.')');$insert->execute($values);$newId=(int)$pdo->lastInsertId();
   $effectiveOrganizationId=pa_document_effective_organization_id($pdo,'quote',$newId);$pdo->prepare('UPDATE quotes SET organization_id=? WHERE id=?')->execute([$effectiveOrganizationId,$newId]);
   $pdo->prepare('UPDATE quotes SET doc_number=? WHERE id=?')->execute([pa_next_quote_doc_number($pdo,(string)($source['quote_type']??'regular')),$newId]);
-  $items=$pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? ORDER BY id');$items->execute([$id]);foreach($items->fetchAll(PDO::FETCH_ASSOC) as $item){unset($item['id']);$item['quote_id']=$newId;$itemColumns=array_keys($item);$itemInsert=$pdo->prepare('INSERT INTO quote_items (`'.implode('`,`',$itemColumns).'`) VALUES ('.implode(',',array_fill(0,count($itemColumns),'?')).')');$itemInsert->execute(array_values($item));}
+  $items=$pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? ORDER BY id');$items->execute([$id]);$saved=[];foreach($items->fetchAll(PDO::FETCH_ASSOC) as $item){$keys=document_item_copy_keys($item);unset($item['id'],$item['parent_item_id']);$item['quote_id']=$newId;$itemColumns=array_keys($item);$itemInsert=$pdo->prepare('INSERT INTO quote_items (`'.implode('`,`',$itemColumns).'`) VALUES ('.implode(',',array_fill(0,count($itemColumns),'?')).')');$itemInsert->execute(array_values($item));document_item_track($pdo,'quote_items',(int)$pdo->lastInsertId(),$keys,$saved);}
   $ruleStatement=$pdo->prepare('SELECT * FROM travel_billing_rules WHERE scope_type="quote" AND quote_id=? ORDER BY id DESC LIMIT 1');$ruleStatement->execute([$id]);$rule=$ruleStatement->fetch(PDO::FETCH_ASSOC);if($rule)mileage_save_document_rule($pdo,'quote',$newId,$effectiveOrganizationId,(int)$source['client_id'],(int)($_SESSION['user']['id']??0),$rule);
   pricing_finalize_document_revision($pdo,$effectiveOrganizationId,'quote',$newId,(int)($_SESSION['user']['id']??0),false,(string)($appConfig['workforce_currency']??'USD'));$pdo->commit();header('Location: /?page=quote/quotes-edit&id='.$newId.'&cloned=1');exit;
 }catch(Throwable $error){if($pdo->inTransaction())$pdo->rollBack();header('Location: /?page=quote/quote-details&id='.$id.'&error='.rawurlencode($error->getMessage()));exit;}

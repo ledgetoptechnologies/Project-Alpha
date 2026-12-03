@@ -4,6 +4,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
 
 // Verify CSRF (we skipped global preflight intentionally)
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 require_once __DIR__ . '/../../utils/document_recurring_rate.php';
 require_once __DIR__ . '/../../utils/rate_limiter.php';
 if (!rate_limit_check($pdo, 'public_quote_action', 30, 60)) {
@@ -77,7 +78,7 @@ try {
     if ((string)$quote['status'] === 'pending') {
       // Approve quote by reusing minimal sequence under the authority locks.
         // Load items
-        $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=?');
+        $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? ORDER BY id');
         $items->execute([$qid]);
         $qitems = $items->fetchAll(PDO::FETCH_ASSOC);
 
@@ -152,6 +153,7 @@ try {
         }
 
         $ci = $pdo->prepare('INSERT INTO contract_items (contract_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        $saved = [];
         foreach ($qitems as $it) {
           $ci->execute([
             $contract_id,
@@ -166,6 +168,7 @@ try {
             $it['pricing_status']??'standard',
             $it['catalog_snapshot']??null
           ]);
+          document_item_track($pdo, 'contract_items', (int)$pdo->lastInsertId(), document_item_copy_keys($it), $saved);
         }
         mileage_copy_document_rule($pdo,$qid,$contract_id,$quoteOrgId,(int)$quote['client_id'],$quoteCreator);
 
@@ -187,6 +190,7 @@ try {
             ->execute([!empty($quote['job_id'])?(int)$quote['job_id']:null,!empty($quote['service_location_id'])?(int)$quote['service_location_id']:null,$invoice_id]);
 
           $ii = $pdo->prepare('INSERT INTO invoice_items (invoice_id,item_library_id,item,description,quantity,unit_price,line_total,billing_unit,is_travel,pricing_status,catalog_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+          $saved = [];
           foreach ($qitems as $it) {
             if(($it['pricing_status']??'standard')!=='standard')continue;
             $ii->execute([
@@ -202,6 +206,7 @@ try {
               $it['pricing_status']??'standard',
               $it['catalog_snapshot']??null
             ]);
+            document_item_track($pdo, 'invoice_items', (int)$pdo->lastInsertId(), document_item_copy_keys($it), $saved);
           }
         }
 

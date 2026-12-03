@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utils/invoice_item_hierarchy.php';
 // src/controllers/public_doc.php
 // Render a public, tokenized view of a document without requiring auth
 // TODO: We need to add more public views. One for contract, so a client can upload a signed contract via link/portal on public_contract_action. Use a mix of PHP and twig for page views.
@@ -209,9 +210,9 @@ try {
           $stmt->execute([$idParam]);
           $quote = $stmt->fetch(PDO::FETCH_ASSOC);
           if ($quote) {
-            $itemsSt = $pdo->prepare('SELECT item, description, quantity, unit_price, line_total FROM quote_items WHERE quote_id=?');
+            $itemsSt = $pdo->prepare('SELECT id, parent_item_id, item, description, quantity, unit_price, line_total FROM quote_items WHERE quote_id=? ORDER BY sort_order, id');
             $itemsSt->execute([$idParam]);
-            $items = $itemsSt->fetchAll(PDO::FETCH_ASSOC);
+            $items = invoice_items_in_display_order($itemsSt->fetchAll(PDO::FETCH_ASSOC));
 
             // Prepare sender info
             require_once __DIR__ . '/../../utils/document_sender.php';

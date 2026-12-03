@@ -2,6 +2,7 @@
   require_once __DIR__ . '/../../../config/db.php';
   require_once __DIR__ . '/../../../config/app.php';
   require_once __DIR__ . '/../../../utils/document_fields.php';
+require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
   require_once __DIR__ . '/../../../utils/acl.php';
   require_once __DIR__ . '/../../../services/DocumentPolicy.php';
   require_once __DIR__ . '/../../../utils/document_pricing_adjustments.php';
@@ -16,9 +17,9 @@
     return;
   }
   try{$quote=DocumentPolicy::assertMutable($pdo,'quote',$id);}catch(DocumentLockedException $locked){http_response_code(409);echo '<div class="alert alert-warning">'.htmlspecialchars($locked->getMessage()).' <a href="/?page=quote/quote-details&id='.$id.'">Return to quote</a></div>';return;}
-  $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? AND is_travel=0');
+  $items = $pdo->prepare('SELECT * FROM quote_items WHERE quote_id=? AND is_travel=0 ORDER BY sort_order, id');
   $items->execute([$id]);
-  $items = $items->fetchAll(PDO::FETCH_ASSOC);
+  $items = invoice_items_in_display_order($items->fetchAll(PDO::FETCH_ASSOC));
   $clients = $pdo->query("SELECT c.id, c.name, c.organization_id, o.name AS organization_name FROM clients c LEFT JOIN organizations o ON o.id=c.organization_id ORDER BY c.name ASC")->fetchAll();
 ?>
 
@@ -159,7 +160,7 @@
     <?php $travelRuleScope='quote'; $travelDocumentId=(int)$quote['id']; require __DIR__.'/../../components/travel_billing_fields.php'; ?>
     <div <?php echo ($quote['quote_type'] ?? '') === 'long_term' && ($quote['pricing_type'] ?? '') === 'per_invoice' ? 'hidden' : ''; ?>>
       <div style="font-weight:600;margin-bottom:8px">Items / Rates</div>
-      <div id="items" style="display:grid;gap:8px"></div>
+      <div class="invoice-item-editor"><div id="items" class="invoice-item-editor__rows"></div></div>
       <button id="addItemBtn" type="button" style="margin-top:6px;padding:8px 12px;border-radius:8px;border:1px solid #ddd;background:#fff">+ Add Item</button>
     </div>
 
@@ -232,10 +233,11 @@
 <!-- TODO this needs to change to a script but the way the we are handling scripts in navigation.js is fucking with it in a weird way and i cant be bothered to fix it rn  -->
 <!-- Serverside items stored for retreival from quotes-edit-logic.js -->
 <div id="quote-items-data" type="application/json" style="display:none">
-  <?php echo json_encode($items) ?>
+  <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_AMP) ?>
 </div>
 
 <!-- Client logic -->
+<script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-item-editor.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/quotes-edit-logic.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/document-recipient-presentation.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 <script src="<?php echo htmlspecialchars(asset_url('/assets/js/tax-lookup-control.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>

@@ -391,9 +391,9 @@ $showInvoiceTerms = !array_key_exists('invoice_show_terms', $appConfig) || !empt
     </thead>
     <tbody>
       <?php foreach ($items as $it): ?>
-      <tr style="border-top:1px solid #f3f4f6<?php echo (int)($it['is_extra_charge'] ?? 0) ? ';background:#fffbeb' : ''; ?>">
+      <tr style="<?php echo document_item_row_style($it); ?><?php echo (int)($it['is_extra_charge'] ?? 0) ? ';background:#fffbeb' : ''; ?>">
         <td style="padding:10px;vertical-align:top;text-align:<?php echo $itemAlignment; ?>">
-          <div class="font-600"<?php if (!empty($it['parent_item_id'])): ?> style="padding-left:1.25rem"<?php endif; ?>><?php echo htmlspecialchars($it['item'] ?? ''); ?></div>
+          <div class="font-600" style="<?php echo document_item_name_style($it); ?>"><?php echo htmlspecialchars($it['item'] ?? ''); ?></div>
           <?php if ((int)($it['is_extra_charge'] ?? 0) === 1): ?>
             <span style="display:inline-block;margin-top:4px;padding:2px 6px;background:#fbbf24;color:#92400e;border-radius:3px;font-size:10px;font-weight:600">Extra Charge</span>
           <?php endif; ?>
