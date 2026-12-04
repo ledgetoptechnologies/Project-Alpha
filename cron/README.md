@@ -32,10 +32,8 @@ before selecting it.
 
 ## Installed Schedule
 
-AutoPay collection is off unless `AUTOPAY_ENABLED=true`, a unique persistent
-`AUTOPAY_INSTALLATION_ID` and the matching `AUTOPAY_STRIPE_ACCOUNT_ID` are set.
-Production also needs `AUTOPAY_MODE=live` and a live key; test mode needs
-`APP_ENV=staging` (or development/test) and a test key. See
+AutoPay collection runs wherever Stripe is set up: a live key in production, a
+test key on staging/development/test. `AUTOPAY_ENABLED=false` turns it off. See
 `docs/admin/autopay.md`. The job also detaches saved payment methods nothing uses
 any more. Use synthetic clients and a mail
 catcher. Never copy production payment authorizations into staging.

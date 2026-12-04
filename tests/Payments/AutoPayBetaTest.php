@@ -14,14 +14,14 @@ final class AutoPayBetaTest extends TestCase
         putenv('APP_ENV');
     }
 
-    public function testBetaIsDisabledByDefault(): void
+    public function testProductionWithoutALiveKeyStaysOff(): void
     {
         putenv('AUTOPAY_ENABLED');
         putenv('APP_ENV');
         self::assertFalse(autopay_beta_enabled());
     }
 
-    public function testProductionCannotEnableBeta(): void
+    public function testProductionNeverRunsWithoutALiveKey(): void
     {
         putenv('AUTOPAY_ENABLED=true');
         putenv('APP_ENV=production');

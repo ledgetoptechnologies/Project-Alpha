@@ -73,7 +73,6 @@
   {% do c.depends.add_dependency(values.consts.migrate_container_name, 'service_completed_successfully') %}
 {% endfor %}
 {% for c in [web, cron] %}
-  {% do c.environment.add_env('AUTOPAY_BETA_ENABLED', false) %}
   {% do c.environment.add_env('BACKUP_ENCRYPTION_KEY', values.project_alpha.backup_encryption_key) %}
 {% endfor %}
 {% do web.environment.add_env('APP_AUTH_DISABLED', false) %}

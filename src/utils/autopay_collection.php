@@ -68,7 +68,7 @@ function pa_autopay_authorization_for_invoice(PDO $pdo,array $invoice,array $con
     if(array_key_exists('primary_client_id',$invoice) && !pa_autopay_project_scope_valid($pdo,$invoice))return null;
     $invoice['client_id']=$invoice['client_id']??$invoice['primary_client_id']??0;
     $s=$pdo->prepare('SELECT * FROM autopay_enrollments WHERE client_id=? AND status="active" AND revoked_at IS NULL AND verified_at IS NOT NULL AND livemode='.pa_autopay_livemode_flag().' AND installation_id=? AND processor_account_id=? AND currency=? AND ((scope="agreement" AND contract_id=?) OR (scope="business" AND contract_id IS NULL)) ORDER BY (scope="agreement") DESC,id DESC LIMIT 1 FOR UPDATE');
-    $s->execute([(int)$invoice['client_id'],(string)getenv('AUTOPAY_INSTALLATION_ID'),(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID'),strtolower((string)($invoice['currency']??$config['workforce_currency']??'usd')),(int)($invoice['contract_id']??0)]);
+    $s->execute([(int)$invoice['client_id'],pa_autopay_installation_id(),pa_autopay_account_id(),strtolower((string)($invoice['currency']??$config['workforce_currency']??'usd')),(int)($invoice['contract_id']??0)]);
     $row=$s->fetch(PDO::FETCH_ASSOC);
     if($row && array_key_exists('primary_client_id',$invoice)){
         $effective=substr((string)$row['effective_from'],0,10);
@@ -163,7 +163,7 @@ function pa_autopay_run_one(PDO $pdo,array $config,?callable $transport=null): a
         try { pa_check_report_assert_available($pdo,$row['document_type'],(int)$row['document_id']); } catch (DomainException $e) { $checkBlocked = true; }
         $valid=!$checkBlocked && $invoice && $auth && $auth['status']==='active' && empty($auth['revoked_at']) && !empty($auth['verified_at']) && (bool)$auth['livemode']===pa_autopay_livemode()
             && (int)$auth['client_id']===(int)$invoice['client_id'] && (int)$row['client_id']===(int)$invoice['client_id']
-            && $auth['installation_id']===(string)getenv('AUTOPAY_INSTALLATION_ID') && $auth['processor_account_id']===(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')
+            && $auth['installation_id']===pa_autopay_installation_id() && $auth['processor_account_id']===pa_autopay_account_id()
             && $row['installation_id']===$auth['installation_id'] && $row['processor_account_id']===$auth['processor_account_id']
             && $row['stripe_customer_id']===$auth['stripe_customer_id'] && $row['payment_method_id']===$auth['payment_method_id']
             && $row['currency']===$auth['currency'] && ($auth['scope']==='business' || (int)$auth['contract_id']===(int)($invoice['contract_id']??0))
@@ -232,7 +232,7 @@ function pa_autopay_handle_event(PDO $pdo,array $event,array $config,bool $signa
     $s=$pdo->prepare('SELECT * FROM autopay_collections WHERE id=?');$s->execute([$collectionId]);$row=$s->fetch(PDO::FETCH_ASSOC);
     if(!$row)throw new DomainException('Unknown collection.');
     pa_autopay_validate_intent($row,$intent);
-    if($row['installation_id']!==(string)getenv('AUTOPAY_INSTALLATION_ID') || $row['processor_account_id']!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID') || (!empty($event['account']) && $event['account']!==$row['processor_account_id']))throw new DomainException('Collection account mismatch.');
+    if($row['installation_id']!==pa_autopay_installation_id() || $row['processor_account_id']!==pa_autopay_account_id() || (!empty($event['account']) && $event['account']!==$row['processor_account_id']))throw new DomainException('Collection account mismatch.');
     $type=$event['type'];
     if($type==='payment_intent.succeeded'){
         if(($intent['status']??'')!=='succeeded' || ($intent['amount_received']??null)!==(int)$row['amount_cents'])throw new DomainException('Collection settlement evidence incomplete.');

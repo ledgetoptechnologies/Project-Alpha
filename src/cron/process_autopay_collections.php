@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../utils/autopay_beta.php';
 // Check environment before loading database configuration or doing any financial work.
-if (!autopay_beta_enabled()) {
+// Only the off switch here: the Stripe key that decides the mode is not loaded yet.
+if (pa_autopay_switched_off()) {
     if (PHP_SAPI === 'cli') fwrite(STDOUT, "AutoPay disabled.\n");
     exit(0);
 }

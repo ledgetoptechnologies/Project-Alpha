@@ -11,15 +11,24 @@ class StripeService {
         if (!preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D',(string)$this->apiKey)) throw new RuntimeException('AutoPay requires Stripe test credentials.');
     }
 
-    /** AutoPay keys must match AUTOPAY_MODE: test keys in test mode, live keys in live mode. */
-    private static function autoPayKeyMatchesMode(?string $key): bool {
+    public static function secretKeyFromConfig(array $config): ?string {
+        return self::resolveSecret($config, ['_stripe_secret_key'], 'stripe_secret_key_enc');
+    }
+
+    /** The Stripe account a secret key belongs to. */
+    public static function accountForKey(string $key): string {
+        return (string)((new self($key))->apiRequest('GET','account',[],null,15)['id'] ?? '');
+    }
+
+    /** AutoPay keys must match the AutoPay mode: test keys in test mode, live keys in live mode. */
+    private static function autoPayKeyMatchesMode(?string $key, ?array $config = null): bool {
         require_once __DIR__.'/../utils/autopay_beta.php';
-        $pattern=pa_autopay_livemode()?'/^(sk|rk)_live_[A-Za-z0-9]+$/D':'/^(sk|rk)_test_[A-Za-z0-9]+$/D';
+        $pattern=pa_autopay_livemode($config)?'/^(sk|rk)_live_[A-Za-z0-9]+$/D':'/^(sk|rk)_test_[A-Za-z0-9]+$/D';
         return is_string($key) && (bool)preg_match($pattern,$key);
     }
 
     public static function hasAutoPayKey(array $config): bool {
-        return self::autoPayKeyMatchesMode(self::resolveSecret($config, ['_stripe_secret_key'], 'stripe_secret_key_enc'));
+        return self::autoPayKeyMatchesMode(self::resolveSecret($config, ['_stripe_secret_key'], 'stripe_secret_key_enc'), $config);
     }
 
     public function autoPayRequest(string $method,string $endpoint,array $data=[],?string $key=null): array {
@@ -27,7 +36,7 @@ class StripeService {
         require_autopay_beta();
         if (!self::autoPayKeyMatchesMode((string)$this->apiKey)) throw new RuntimeException('The Stripe key does not match the AutoPay mode.');
         $account=$this->apiRequest('GET','account');
-        if (($account['id']??'')!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')) throw new RuntimeException('AutoPay Stripe account does not match this installation.');
+        if (($account['id']??'')!==pa_autopay_account_id()) throw new RuntimeException('AutoPay Stripe account does not match this installation.');
         return $this->apiRequest($method,$endpoint,$data,$key);
     }
 

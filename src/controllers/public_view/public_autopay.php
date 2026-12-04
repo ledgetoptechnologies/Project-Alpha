@@ -101,7 +101,7 @@ $publicReviewStatus=match(true){$invoiceReview['state']==='processing'=>'Payment
 <?php endif; ?>
 <?php
 $s=$pdo->prepare('SELECT id,scope,contract_id,status,method_type FROM autopay_enrollments WHERE client_id=? AND installation_id=? AND processor_account_id=? AND livemode='.pa_autopay_livemode_flag().' AND status IN ("active","pending") ORDER BY id DESC');
-$s->execute([$client['id'],getenv('AUTOPAY_INSTALLATION_ID'),getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);$authorizations=$s->fetchAll(PDO::FETCH_ASSOC);
+$s->execute([$client['id'],pa_autopay_installation_id(),pa_autopay_account_id()]);$authorizations=$s->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <h2 id="autopay-account">Manage automatic payments</h2>
 <?php if($authorizations): ?>

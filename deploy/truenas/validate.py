@@ -77,7 +77,7 @@ def main():
             assert "MYSQL_ROOT_PASSWORD" not in services[name]["environment"]
         assert len(services["db"]["volumes"]) == 2
         assert services["worker"]["user"] == "33:33"
-        assert services["web"]["environment"]["AUTOPAY_BETA_ENABLED"] == "false"
+        assert "AUTOPAY_BETA_ENABLED" not in services["web"]["environment"]
         assert services["web"]["environment"]["APP_AUTH_DISABLED"] == "false"
         assert "PORTAL_INTEGRATION_HMAC_SECRETS_JSON" not in services["web"]["environment"]
         assert services["web"]["ports"][0]["target"] == 80

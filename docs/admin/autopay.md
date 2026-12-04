@@ -2,29 +2,23 @@
 
 AutoPay lets a client save a card or US bank account with Stripe and have future invoices paid automatically. Stripe stores the payment details; Project Alpha stores only Stripe IDs, the last four digits and the client's signed authorization.
 
-AutoPay is off unless an administrator turns it on for an installation.
+AutoPay is on wherever Stripe is set up. There is nothing to configure: no client is ever charged unless they sign up themselves.
 
-## Turning it on
+## Setup
 
-1. In Stripe (live mode), add a webhook endpoint for `https://<your-domain>/stripe-webhook` (or use the existing payment webhook endpoint) with these events:
-   - `setup_intent.succeeded`
+1. In Settings, save the Stripe secret key and the webhook signing secret, as for card payments.
+2. Make sure the Stripe webhook endpoint (`https://<your-domain>/stripe-webhook`) sends these events:
+   - `setup_intent.succeeded` (needed for sign-ups to complete)
    - `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `payment_intent.requires_action`
    - `charge.refunded`, `charge.dispute.created`
-2. In Settings, save the live Stripe secret key (`sk_live_…` or a restricted `rk_live_…`) and that endpoint's signing secret.
-3. Set these environment variables on **both** the web and cron containers, then restart them:
 
-   | Variable | Value |
-   |---|---|
-   | `AUTOPAY_ENABLED` | `true` |
-   | `AUTOPAY_MODE` | `live` |
-   | `AUTOPAY_INSTALLATION_ID` | A unique name for this installation, 8–64 letters, digits, `-` or `_`. Never change it once clients enroll. |
-   | `AUTOPAY_STRIPE_ACCOUNT_ID` | The Stripe account ID (`acct_…`) the key belongs to. |
+How the rest is decided:
 
-4. Run the migrations (the migrate container does this on start).
+- **Mode.** A live key (`sk_live_…`/`rk_live_…`) means real charges and works only when `APP_ENV` is `production` (the default). A test key runs Stripe test mode and works only on `staging`, `development` or `test`. A restored copy on staging therefore can never charge real clients. Test and live sign-ups are kept apart.
+- **Stripe account.** Read from the key the first time it is needed and stored. A restricted key must allow reading the account; if the lookup fails it is retried after 10 minutes.
+- **Installation ID.** Generated once and stored in the database. It travels with backups, so never run two production servers with the live key from copies of the same database (for example a standby): both would collect the same invoices. A staging copy cannot, since it only runs with a test key.
 
-With `AUTOPAY_MODE` unset or `test`, AutoPay only runs with a Stripe test key and only when `APP_ENV` is `staging`, `development` or `test`. A live key never runs in test mode and a test key never runs in live mode. Test-mode and live-mode enrollments are kept apart.
-
-To turn AutoPay off, set `AUTOPAY_ENABLED=false` and restart. Payments already submitted to Stripe still reconcile.
+Optional overrides, normally unset: `AUTOPAY_ENABLED=false` turns AutoPay off (payments already submitted still reconcile). `AUTOPAY_MODE`, `AUTOPAY_INSTALLATION_ID` and `AUTOPAY_STRIPE_ACCOUNT_ID` replace the derived values. The older name `AUTOPAY_BETA_ENABLED` is still read.
 
 ## What the client sees and agrees to
 

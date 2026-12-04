@@ -78,7 +78,7 @@ function pa_autopay_review_authorized(PDO $pdo, array $collection, array $docume
     return $auth && $auth['status']==='active' && !$auth['revoked_at'] && $auth['verified_at'] && (bool)$auth['livemode']===pa_autopay_livemode()
         && (int)$auth['client_id']===$client && (int)$collection['client_id']===$client
         && strtolower(trim((string)$auth['verified_email']))===$basis['recipient']
-        && $auth['installation_id']===(string)getenv('AUTOPAY_INSTALLATION_ID') && $auth['processor_account_id']===(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')
+        && $auth['installation_id']===pa_autopay_installation_id() && $auth['processor_account_id']===pa_autopay_account_id()
         && $auth['installation_id']===$collection['installation_id'] && $auth['processor_account_id']===$collection['processor_account_id']
         && $auth['payment_method_id']===$collection['payment_method_id'] && $auth['stripe_customer_id']===$collection['stripe_customer_id']
         && $auth['method_type']===$collection['method_type'] && in_array($auth['method_type'],['card','us_bank_account'],true)
@@ -246,7 +246,7 @@ function pa_autopay_invoice_review_context(PDO $pdo, string $token, array $confi
     if(!pa_autopay_context_enabled($config) || !preg_match('/^[a-f0-9]{64}$/D',$token) || !pa_autopay_review_available($pdo))throw new DomainException('Invoice review is unavailable.');
     $stmt=$pdo->prepare('SELECT r.*,c.document_id,c.authorization_id,c.client_id,c.processor_account_id,c.installation_id,c.state AS collection_state,c.attempt_count,c.financial_hold FROM autopay_invoice_reviews r JOIN autopay_collections c ON c.id=r.collection_id WHERE r.management_token=?');
     $stmt->execute([$token]);$review=$stmt->fetch(PDO::FETCH_ASSOC);
-    if(!$review || $review['processor_account_id']!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID') || $review['installation_id']!==(string)getenv('AUTOPAY_INSTALLATION_ID'))throw new DomainException('Invoice review is unavailable.');
+    if(!$review || $review['processor_account_id']!==pa_autopay_account_id() || $review['installation_id']!==pa_autopay_installation_id())throw new DomainException('Invoice review is unavailable.');
     $latest=pa_autopay_review_latest($pdo,(int)$review['collection_id']);
     if(!$latest || (int)$latest['id']!==(int)$review['id'] || $review['status']==='superseded')throw new DomainException('This invoice review was replaced. Use the latest invoice notice.');
     $table=$review['document_type']==='invoice'?'invoices':'project_invoices';
