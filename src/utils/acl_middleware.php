@@ -426,6 +426,19 @@ function is_ajax_request(): bool
     return false;
 }
 
+/**
+ * Staff without financial.view land on their own dashboard instead of the
+ * financial Home page. Same installation scope (org 0) as acl_middleware().
+ */
+function acl_home_page(PDO $pdo, string $page): string
+{
+    if ($page !== 'home' || empty($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') === 'admin') {
+        return $page;
+    }
+    $userId = (int)($_SESSION['user']['id'] ?? 0);
+    return $userId > 0 && user_can($pdo, $userId, 'financial.view', 0) ? $page : 'user-dashboard';
+}
+
 function deny_response(string $page): void
 {
     if (is_ajax_request()) {

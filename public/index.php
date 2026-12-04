@@ -306,6 +306,10 @@ if (strpos($pageRaw, '&') !== false) {
 $pageAliases = [
     'public_doc' => 'public-doc',
     'public_redirect' => 'public-redirect',
+    // Older links to pages that have no view of their own.
+    'payments-list' => 'payments/payments-list',
+    'jobs-list' => 'jobs/jobs-list',
+    'dashboard' => 'home',
 ];
 $page = $pageAliases[$page] ?? $page;
 
@@ -392,7 +396,8 @@ function resolve_view_path(string $page): string
             return $c;
         }
     }
-    return $base . 'home.php';
+    // Never Home: it is the financial dashboard, guarded only for page=home.
+    return $base . 'not-found.php';
 }
 
 // Error logging — NEVER display errors to end users in production
@@ -831,16 +836,21 @@ try {
 // ACL middleware — permission check after login, before controller dispatch
 try {
     require_once __DIR__ . '/../src/utils/acl_middleware.php';
-    if (!empty($_SESSION['user']) && $page === 'home') {
-        $dashboardUserId = (int)($_SESSION['user']['id'] ?? 0);
-        if ($dashboardUserId > 0 && ($_SESSION['user']['role'] ?? '') !== 'admin'
-            && !user_can($pdo, $dashboardUserId, 'financial.view', get_active_org_id())) {
-            $page = 'user-dashboard';
-        }
-    }
+    $page = acl_home_page($pdo, $page);
     acl_middleware($pdo, $page);
 } catch (Throwable $e) {
     @error_log('[acl] middleware failed: ' . $e->getMessage());
+    // Fail closed: a signed-in request whose permission check broke must not reach the page.
+    if (!empty($_SESSION['user'])) {
+        http_response_code(503);
+        if (function_exists('is_ajax_request') && is_ajax_request()) {
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Permission check failed']);
+        } else {
+            echo 'The permission check failed. Please try again.';
+        }
+        exit;
+    }
 }
 
 if ($page === 'settings/dropbox-oauth') {
