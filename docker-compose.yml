@@ -41,11 +41,11 @@ services:
       WEBAUTHN_ORIGIN: ""
       # Optional. Defaults to the origin hostname.
       WEBAUTHN_RP_ID: ""
-      # AutoPay stays off unless all four are set; see docs/admin/autopay.md.
-      AUTOPAY_ENABLED: "${AUTOPAY_ENABLED:-false}"
-      AUTOPAY_MODE: "${AUTOPAY_MODE:-test}"
-      AUTOPAY_INSTALLATION_ID: "${AUTOPAY_INSTALLATION_ID:-}"
-      AUTOPAY_STRIPE_ACCOUNT_ID: "${AUTOPAY_STRIPE_ACCOUNT_ID:-}"
+      # AutoPay: see docs/admin/autopay.md. Set the same values in web and cron.
+      AUTOPAY_ENABLED: "false"
+      AUTOPAY_MODE: "test"
+      AUTOPAY_INSTALLATION_ID: ""
+      AUTOPAY_STRIPE_ACCOUNT_ID: ""
       # Tested Ops API v2 routes use their code defaults; see
       # docs/admin/api-v2-route-defaults.md for optional false overrides.
       # Optional inbound portal adapter credentials. Outbound portal events use
@@ -101,11 +101,11 @@ services:
       MYSQL_USER: appuser
       MYSQL_PASSWORD: changeme_secure_pass
       APP_ENV: production
-      # AutoPay stays off unless all four are set; see docs/admin/autopay.md.
-      AUTOPAY_ENABLED: "${AUTOPAY_ENABLED:-false}"
-      AUTOPAY_MODE: "${AUTOPAY_MODE:-test}"
-      AUTOPAY_INSTALLATION_ID: "${AUTOPAY_INSTALLATION_ID:-}"
-      AUTOPAY_STRIPE_ACCOUNT_ID: "${AUTOPAY_STRIPE_ACCOUNT_ID:-}"
+      # AutoPay: see docs/admin/autopay.md. Set the same values in web and cron.
+      AUTOPAY_ENABLED: "false"
+      AUTOPAY_MODE: "test"
+      AUTOPAY_INSTALLATION_ID: ""
+      AUTOPAY_STRIPE_ACCOUNT_ID: ""
       # Optional. Match the web value exactly and retain it for restores.
       BACKUP_ENCRYPTION_KEY: ""
       BACKUP_RETENTION_DAYS: "10"
