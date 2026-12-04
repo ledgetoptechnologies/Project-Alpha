@@ -4,7 +4,7 @@ $autopayActorId = (int)($_SESSION['user']['id'] ?? 0);
 $clientAutoPayRows = [];
 $showClientAutoPay = false;
 try {
-    $showClientAutoPay = pa_autopay_test_context_enabled($appConfig)
+    $showClientAutoPay = pa_autopay_context_enabled($appConfig)
         && pa_autopay_staff_can_manage_client($pdo, (int)$client['id'], $autopayActorId);
     if ($showClientAutoPay) $clientAutoPayRows = pa_autopay_staff_client_authorizations($pdo, (int)$client['id'], $appConfig);
 } catch (Throwable $error) {
@@ -13,7 +13,7 @@ try {
 ?>
 <?php if ($showClientAutoPay): ?>
 <section class="client-card" id="client-autopay">
-  <h3>AutoPay — test mode</h3>
+  <h3><?php echo htmlspecialchars(pa_autopay_mode_label()); ?></h3>
   <?php if (!empty($_GET['autopay_disabled'])): ?><p role="status">AutoPay is off for this client. Payments already processing may still complete.</p><?php endif; ?>
   <?php if (!$clientAutoPayRows): ?>
     <p>No active or pending AutoPay authorizations for this client.</p>

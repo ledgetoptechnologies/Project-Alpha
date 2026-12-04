@@ -11,7 +11,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); ex
 $type = (string)($_POST['document_type'] ?? '');
 $id = (int)($_POST['document_id'] ?? 0);
 $actor = (int)($_SESSION['user']['id'] ?? 0);
-if (!csrf_validate() || !pa_autopay_test_context_enabled($appConfig)
+if (!csrf_validate() || !pa_autopay_context_enabled($appConfig)
     || !pa_check_report_staff_access($pdo, $type, $id, $actor, 'invoices.send')) {
     http_response_code(403); echo 'Invoice management permission required.'; exit;
 }

@@ -238,7 +238,7 @@ final class MailedCheckReportsDatabaseTest extends TestCase
     public function testActiveProcessorReservationsRejectClaimsAndRejectedClaimNeverEnqueuesAutoPay(): void
     {
         $environment = [];
-        foreach (['APP_ENV'=>'test','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-check-tests','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value) {
+        foreach (['APP_ENV'=>'test','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-check-tests','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value) {
             $environment[$key] = getenv($key); putenv($key . '=' . $value);
         }
         $authorization = 0;

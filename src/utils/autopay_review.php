@@ -71,11 +71,11 @@ function pa_autopay_review_latest(PDO $pdo, int $collectionId, bool $lock = fals
 function pa_autopay_review_authorized(PDO $pdo, array $collection, array $document, array $basis, array $config): bool
 {
     require_once __DIR__.'/autopay_beta.php';
-    if(!pa_autopay_test_context_enabled($config))return false;
+    if(!pa_autopay_context_enabled($config))return false;
     $stmt=$pdo->prepare('SELECT * FROM autopay_enrollments WHERE id=? FOR UPDATE');
     $stmt->execute([$collection['authorization_id']]);$auth=$stmt->fetch(PDO::FETCH_ASSOC);
     $client=(int)($document[$collection['document_type']==='invoice'?'client_id':'primary_client_id']??0);
-    return $auth && $auth['status']==='active' && !$auth['revoked_at'] && $auth['verified_at'] && !$auth['livemode']
+    return $auth && $auth['status']==='active' && !$auth['revoked_at'] && $auth['verified_at'] && (bool)$auth['livemode']===pa_autopay_livemode()
         && (int)$auth['client_id']===$client && (int)$collection['client_id']===$client
         && strtolower(trim((string)$auth['verified_email']))===$basis['recipient']
         && $auth['installation_id']===(string)getenv('AUTOPAY_INSTALLATION_ID') && $auth['processor_account_id']===(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')
@@ -243,7 +243,7 @@ function pa_autopay_review_worker_ready(PDO $pdo, array $collection, array $docu
 function pa_autopay_invoice_review_context(PDO $pdo, string $token, array $config): array
 {
     require_once __DIR__.'/autopay_beta.php';
-    if(!pa_autopay_test_context_enabled($config) || !preg_match('/^[a-f0-9]{64}$/D',$token) || !pa_autopay_review_available($pdo))throw new DomainException('Invoice review is unavailable.');
+    if(!pa_autopay_context_enabled($config) || !preg_match('/^[a-f0-9]{64}$/D',$token) || !pa_autopay_review_available($pdo))throw new DomainException('Invoice review is unavailable.');
     $stmt=$pdo->prepare('SELECT r.*,c.document_id,c.authorization_id,c.client_id,c.processor_account_id,c.installation_id,c.state AS collection_state,c.attempt_count,c.financial_hold FROM autopay_invoice_reviews r JOIN autopay_collections c ON c.id=r.collection_id WHERE r.management_token=?');
     $stmt->execute([$token]);$review=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$review || $review['processor_account_id']!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID') || $review['installation_id']!==(string)getenv('AUTOPAY_INSTALLATION_ID'))throw new DomainException('Invoice review is unavailable.');
@@ -254,7 +254,7 @@ function pa_autopay_invoice_review_context(PDO $pdo, string $token, array $confi
     $stmt=$pdo->prepare("SELECT d.id,d.{$column} AS client_id FROM {$table} d WHERE d.public_id=? AND d.id=?");
     $stmt->execute([$review['document_public_id'],$review['document_id']]);$doc=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$doc || (int)$doc['client_id']!==(int)$review['client_id'])throw new DomainException('Invoice review requires staff assistance.');
-    $stmt=$pdo->prepare('SELECT c.id,c.name,c.email FROM clients c JOIN autopay_enrollments a ON a.client_id=c.id WHERE c.id=? AND c.public_id=? AND c.archived=0 AND a.id=? AND a.livemode=0 AND a.installation_id=? AND a.processor_account_id=?');
+    $stmt=$pdo->prepare('SELECT c.id,c.name,c.email FROM clients c JOIN autopay_enrollments a ON a.client_id=c.id WHERE c.id=? AND c.public_id=? AND c.archived=0 AND a.id=? AND a.livemode='.pa_autopay_livemode_flag().' AND a.installation_id=? AND a.processor_account_id=?');
     $stmt->execute([$doc['client_id'],$review['client_public_id'],$review['authorization_id'],$review['installation_id'],$review['processor_account_id']]);$client=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$client || !filter_var($client['email'],FILTER_VALIDATE_EMAIL))throw new DomainException('Invoice review is unavailable.');
     return ['client'=>$client,'contract_id'=>0,'review'=>['id'=>(int)$review['id'],'document_type'=>$review['document_type'],'document_id'=>(int)$doc['id'],'status'=>$review['status'],'state'=>$review['collection_state'],'amount_cents'=>(int)$review['amount_cents'],'currency'=>$review['currency'],'scheduled_at'=>$review['scheduled_at'],'timezone'=>$review['timezone'],'question_text'=>$review['question_text'],'can_act'=>(int)$review['attempt_count']===0 && !$review['financial_hold'] && in_array($review['collection_state'],['pending','held'],true)]];

@@ -21,7 +21,7 @@ final class AutoPayCollectionDatabaseTest extends TestCase
     {
         try{$this->pdo=migration_connection();$this->pdo->query('SELECT id FROM autopay_collections LIMIT 0');$this->pdo->query('SELECT effective_from FROM autopay_enrollments LIMIT 0');}
         catch(Throwable){self::markTestSkipped('MySQL migrations 112 and 113 required.');}
-        foreach(['APP_ENV'=>'test','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-autopay-tests','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value){$this->environment[$key]=getenv($key);putenv($key.'='.$value);}
+        foreach(['APP_ENV'=>'test','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-autopay-tests','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value){$this->environment[$key]=getenv($key);putenv($key.'='.$value);}
         $this->oldConfig=$GLOBALS['appConfig']??null;
         // Canonical accounting runs, but all processor lookups and mail are disabled.
         $GLOBALS['appConfig']=['notify_invoice_paid'=>false,'payment_receipts_enabled'=>false];
@@ -182,6 +182,8 @@ PHP;
         $id=$this->invoice('recurring_schedule');self::assertNull($this->enqueue($id,'recurring_auto'));
         $this->config['_autopay_period_start']=date('Y-m-d',strtotime('-2 months'));self::assertNull($this->enqueue($id,'recurring_auto'));
         $this->config['_autopay_period_start']=date('Y-m-d');self::assertNotNull($this->enqueue($id,'recurring_auto'));
+        // Proration invoices are not always emailed, so they never wait on an AutoPay notice.
+        self::assertNull($this->enqueue($this->invoice('amendment_proration'),'recurring_proration'));
     }
     public function testTimeoutRetriesSameIdentityWithoutTransactionAndAchWaitsForWebhook():void
     {
@@ -228,7 +230,7 @@ PHP;
     public function testDisablingNewDebitsStillReconcilesExistingTestCollectionExactlyOnce():void
     {
         $invoice=$this->invoice();$id=$this->enqueue($invoice);pa_autopay_run_one($this->pdo,$this->config,fn($row)=>$this->intent($row));
-        putenv('AUTOPAY_BETA_ENABLED=false');
+        putenv('AUTOPAY_ENABLED=false');
         self::assertNull($this->enqueue($this->invoice()));self::assertSame('disabled',pa_autopay_run_one($this->pdo,$this->config,fn()=>self::fail('Feature disabled'))['status']);
         $event=$this->event($this->intent($this->row($id),'succeeded'),'payment_intent.succeeded');
         self::assertTrue(pa_autopay_handle_event($this->pdo,$event,$this->config,true));self::assertTrue(pa_autopay_handle_event($this->pdo,$event,$this->config,true));
@@ -346,7 +348,7 @@ PHP;
     public function testReconciliationRecoversOldAchOutsideListingWindowWithFlagOffAndRetriesReceipt():void
     {
         $id=$this->invoice();$collection=$this->enqueue($id);$pi=$this->knownIntent($collection);$provider=$this->recoveryProvider($pi);
-        putenv('AUTOPAY_BETA_ENABLED=false');
+        putenv('AUTOPAY_ENABLED=false');
         $result=stripe_reconcile_payment_intents($this->pdo,$provider,$this->config,time()-60);
         self::assertSame(1,$result['reconciled']);self::assertSame(0,$result['errors']);self::assertSame([$pi['id']],$provider->reads);
         self::assertSame('succeeded',$this->row($collection)['state']);self::assertSame('paid',$this->pdo->query('SELECT status FROM invoices WHERE id='.$id)->fetchColumn());
@@ -385,7 +387,7 @@ PHP;
     {
         $draft=$this->projectDraft();$id=(int)$draft['id'];$this->pdo->beginTransaction();project_invoice_finalize_locked($this->pdo,$id,$this->projectChoice($draft,'collect'));$this->pdo->commit();
         $collection=(int)$this->pdo->query('SELECT id FROM autopay_collections WHERE document_type="project_invoice" AND document_id='.$id)->fetchColumn();
-        $pi=$this->knownIntent($collection);$provider=$this->recoveryProvider($pi);putenv('AUTOPAY_BETA_ENABLED=false');
+        $pi=$this->knownIntent($collection);$provider=$this->recoveryProvider($pi);putenv('AUTOPAY_ENABLED=false');
         self::assertSame(1,stripe_reconcile_payment_intents($this->pdo,$provider,$this->config,time())['reconciled']);
         self::assertSame('paid',$this->pdo->query('SELECT status FROM project_invoices WHERE id='.$id)->fetchColumn());
         self::assertSame('succeeded',$this->row($collection)['state']);
@@ -442,7 +444,7 @@ PHP;
         self::assertSame(0,(int)$this->pdo->query('SELECT COUNT(*) FROM payments WHERE invoice_id='.$invoice)->fetchColumn());
         // The same provider shape must repair a missed callback without charging.
         $this->pdo->prepare('UPDATE autopay_collections SET state="processing" WHERE id=?')->execute([$collection]);$provider=$this->recoveryProvider($pi);
-        putenv('AUTOPAY_BETA_ENABLED=false');self::assertTrue(pa_autopay_reconcile_collection($this->pdo,$provider,$this->config,$this->row($collection)));self::assertSame('failed',$this->row($collection)['state']);
+        putenv('AUTOPAY_ENABLED=false');self::assertTrue(pa_autopay_reconcile_collection($this->pdo,$provider,$this->config,$this->row($collection)));self::assertSame('failed',$this->row($collection)['state']);
     }
     public function testErrorMethodFallbackCannotAuthorizeSuccessOrUnboundFailure():void
     {

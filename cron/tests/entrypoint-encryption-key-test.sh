@@ -233,6 +233,7 @@ cron_environment_preserves_other_approved_families_and_excludes_unapproved_value
   export SMTP_CRON_TEST='smtp=value==='
   export BACKUP_CRON_TEST='backup=value=='
   export NOTIFICATION_RELAY_CRON_TEST='relay=value='
+  export AUTOPAY_CRON_TEST='autopay=value='
   export PA_UNAPPROVED_CRON_TEST='must not be exported='
   cron_write_runtime_environment "$environment_file"
   if ! env -i PATH="$PATH" bash -c '
@@ -243,6 +244,7 @@ cron_environment_preserves_other_approved_families_and_excludes_unapproved_value
     [ "$SMTP_CRON_TEST" = "smtp=value===" ] &&
     [ "$BACKUP_CRON_TEST" = "backup=value==" ] &&
     [ "$NOTIFICATION_RELAY_CRON_TEST" = "relay=value=" ] &&
+    [ "$AUTOPAY_CRON_TEST" = "autopay=value=" ] &&
     [ "${PA_UNAPPROVED_CRON_TEST+x}" != x ]
   ' _ "$environment_file" >/dev/null 2>&1; then
     fail 'cron changed an approved environment family or exported an unapproved variable'

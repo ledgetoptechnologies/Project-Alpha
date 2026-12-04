@@ -11,7 +11,7 @@ final class AutoPayNotificationsDatabaseTest extends TestCase {
     private array $config=['app_host'=>'https://example.invalid','payment_receipts_enabled'=>false,'invoice_auto_send_due_7days'=>true];
     protected function setUp():void {
         try{$this->pdo=migration_connection();$this->pdo->query('SELECT id FROM autopay_notifications LIMIT 0');}catch(Throwable){self::markTestSkipped('Migration114 required.');}
-        foreach(['AUTOPAY_INSTALLATION_ID'=>'synthetic-notices','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC','AUTOPAY_BETA_ENABLED'=>'false'] as $key=>$value){$this->env[$key]=getenv($key);putenv($key.'='.$value);}
+        foreach(['AUTOPAY_INSTALLATION_ID'=>'synthetic-notices','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC','AUTOPAY_ENABLED'=>'false'] as $key=>$value){$this->env[$key]=getenv($key);putenv($key.'='.$value);}
         $this->pdo->exec("INSERT INTO clients(name,email) VALUES('Synthetic payer','payer@example.invalid')");$this->client=(int)$this->pdo->lastInsertId();
         $this->pdo->prepare('INSERT INTO autopay_enrollments(client_id,scope,status,processor_account_id,installation_id,stripe_customer_id,payment_method_id,method_type,consent_version,consent_text,verified_email,consent_at,consent_proof) VALUES (?,"business","active","acct_SYNTHETIC","synthetic-notices","cus_SYNTHETIC","pm_SYNTHETIC","card","test","Synthetic","payer@example.invalid",NOW(),REPEAT("a",64))')->execute([$this->client]);$this->auth=(int)$this->pdo->lastInsertId();
         $this->pdo->prepare('INSERT INTO invoices(client_id,status,total,balance_due,finalized_at,due_date) VALUES (?,"unpaid",100,100,NOW(),DATE_ADD(CURDATE(),INTERVAL 3 DAY))')->execute([$this->client]);$this->invoice=(int)$this->pdo->lastInsertId();

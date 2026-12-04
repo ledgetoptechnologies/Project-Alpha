@@ -292,7 +292,9 @@ function generate_recurring_invoice(PDO $pdo, array $contract, array $appConfig,
             $pdo->prepare('UPDATE contracts SET last_invoice_date=?,total_invoiced=?,invoices_generated=? WHERE id=? AND contract_type="long_term"')
                 ->execute([$today, $newTotalInvoiced, $newInvoicesGenerated, $contractId]);
 
-            // Commit the durable delivery action with the invoice and service schedule.
+            // AutoPay and the delivery action commit with the invoice and service schedule.
+            require_once __DIR__ . '/autopay_collection.php';
+            pa_autopay_enqueue_invoice($pdo, $invoiceId, $appConfig, $createdBy, 'recurring_auto');
             invoice_notification_enqueue_generated($pdo, $invoiceId, $appConfig);
             $pdo->commit();
             @error_log("$logPrefix Generated recurring-service invoice " . pa_invoice_label($docNumber, 'long_term') . " for contract LTC-{$contract['doc_number']} (\${$total})");

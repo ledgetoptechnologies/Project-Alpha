@@ -8,7 +8,7 @@ final class AutoPayEnrollmentDatabaseTest extends TestCase {
     private PDO $pdo;private int $clientId=0;private array $client;private array $session;private array $env=[];private array $calls=[];
     private array $config=['_stripe_secret_key'=>'sk_test_synthetic','app_host'=>'https://example.invalid'];
     protected function setUp():void {
-        foreach(['APP_ENV'=>'test','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-install','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_synthetic'] as $key=>$value){$this->env[$key]=getenv($key);putenv($key.'='.$value);}
+        foreach(['APP_ENV'=>'test','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-install','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_synthetic'] as $key=>$value){$this->env[$key]=getenv($key);putenv($key.'='.$value);}
         try{$this->pdo=migration_connection();$this->pdo->query('SELECT id FROM autopay_enrollments LIMIT 0');}catch(Throwable){self::markTestSkipped('Migrated database required.');}
         $this->pdo->exec("INSERT INTO clients(name,email) VALUES('Synthetic AutoPay','autopay@example.invalid')");$this->clientId=(int)$this->pdo->lastInsertId();
         $this->client=['id'=>$this->clientId,'name'=>'Synthetic AutoPay','email'=>'autopay@example.invalid'];

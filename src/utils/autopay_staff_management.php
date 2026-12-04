@@ -22,9 +22,9 @@ function pa_autopay_staff_can_manage_client(PDO $pdo, int $clientId, int $actorI
 /** Safe summary for the client details screen; no processor or management secrets. */
 function pa_autopay_staff_client_authorizations(PDO $pdo, int $clientId, array $config): array
 {
-    if (!pa_autopay_test_context_enabled($config)) return [];
+    if (!pa_autopay_context_enabled($config)) return [];
     $statement = $pdo->prepare('SELECT id,scope,contract_id,status,method_type FROM autopay_enrollments
-        WHERE client_id=? AND installation_id=? AND processor_account_id=? AND livemode=0
+        WHERE client_id=? AND installation_id=? AND processor_account_id=? AND livemode='.pa_autopay_livemode_flag().'
         AND status IN ("pending","active") ORDER BY id DESC');
     $statement->execute([$clientId, getenv('AUTOPAY_INSTALLATION_ID'), getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);
     return $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -32,7 +32,7 @@ function pa_autopay_staff_client_authorizations(PDO $pdo, int $clientId, array $
 
 function pa_autopay_staff_disable_client(PDO $pdo, int $clientId, int $actorId, array $config): bool
 {
-    if (!pa_autopay_test_context_enabled($config)) throw new DomainException('AutoPay management is unavailable.');
+    if (!pa_autopay_context_enabled($config)) throw new DomainException('AutoPay management is unavailable.');
     if (!pa_autopay_staff_can_manage_client($pdo, $clientId, $actorId)) throw new DomainException('Client and billing management permission required.');
     $statement = $pdo->prepare('SELECT id,email FROM clients WHERE id=?');
     $statement->execute([$clientId]);

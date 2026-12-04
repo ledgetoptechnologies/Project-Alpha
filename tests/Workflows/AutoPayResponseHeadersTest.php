@@ -15,10 +15,13 @@ final class AutoPayResponseHeadersTest extends TestCase {
         file_put_contents($directory.'/utils/rate_limiter.php','<?php function rate_limit_check(...$args){return true;}');
         file_put_contents($directory.'/utils/autopay_enrollment.php',<<<'PHP'
 <?php
-function pa_autopay_test_context_enabled(array $config):bool{return true;}
+function pa_autopay_context_enabled(array $config):bool{return true;}
 function pa_autopay_enabled(array $config):bool{return true;}
 function pa_autopay_context(PDO $pdo,string $token):array{return ['client'=>['id'=>1,'name'=>'Synthetic','email'=>'never@example.invalid'],'contract_id'=>0];}
 function pa_autopay_authority(array $client,array $session):bool{return false;}
+function pa_autopay_business(array $config):array{return ['name'=>'Synthetic business','contact'=>''];}
+function pa_autopay_notify_change(...$args):void{}
+function pa_autopay_mode_label():string{return 'AutoPay';}
 function pa_autopay_enroll(...$args):array{if(empty($_SESSION['autopay_verified']))throw new DomainException('Verify your email before managing AutoPay.');return ['url'=>'https://checkout.stripe.com/c/pay/synthetic'];}
 class StripeService {public static function fromAppConfig(array $config):self{return new self();}}
 PHP);

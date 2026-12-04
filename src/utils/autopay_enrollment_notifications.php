@@ -6,16 +6,16 @@ require_once __DIR__.'/invoice_notifications.php';
 
 function pa_autopay_deliver_enrollment_confirmations(PDO $pdo,array $config,?callable $sender=null,int $limit=25):array {
     $stats=['sent'=>0,'retried'=>0,'suppressed'=>0];
-    if(!pa_autopay_test_context_enabled($config)||!invoice_table_has_column($pdo,'autopay_enrollment_notifications','enrollment_id'))return $stats;
+    if(!pa_autopay_context_enabled($config)||!invoice_table_has_column($pdo,'autopay_enrollment_notifications','enrollment_id'))return $stats;
     $installation=(string)getenv('AUTOPAY_INSTALLATION_ID');$account=(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID');$limit=max(0,min(100,$limit));
     // Bounded upgrade recovery for real, verified test enrollments only. Legacy
     // payment flags and unverified pending enrollments cannot create mail here.
-    $scan=$pdo->prepare('INSERT IGNORE INTO autopay_enrollment_notifications(enrollment_id) SELECT a.id FROM autopay_enrollments a JOIN clients c ON c.id=a.client_id LEFT JOIN autopay_enrollment_notifications n ON n.enrollment_id=a.id WHERE n.id IS NULL AND a.status="active" AND a.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.effective_from IS NOT NULL AND a.setup_intent_id IS NOT NULL AND a.payment_method_id IS NOT NULL AND a.livemode=0 AND BINARY a.verified_email=BINARY c.email AND a.installation_id=? AND a.processor_account_id=? ORDER BY a.id LIMIT '.$limit);$scan->execute([$installation,$account]);
+    $scan=$pdo->prepare('INSERT IGNORE INTO autopay_enrollment_notifications(enrollment_id) SELECT a.id FROM autopay_enrollments a JOIN clients c ON c.id=a.client_id LEFT JOIN autopay_enrollment_notifications n ON n.enrollment_id=a.id WHERE n.id IS NULL AND a.status="active" AND a.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.effective_from IS NOT NULL AND a.setup_intent_id IS NOT NULL AND a.payment_method_id IS NOT NULL AND a.livemode='.pa_autopay_livemode_flag().' AND BINARY a.verified_email=BINARY c.email AND a.installation_id=? AND a.processor_account_id=? ORDER BY a.id LIMIT '.$limit);$scan->execute([$installation,$account]);
     $sender??=[EmailService::class,'sendEmail'];
     for($i=0;$i<$limit;$i++){
         $pdo->beginTransaction();
         try{
-            $s=$pdo->prepare('SELECT n.id,n.enrollment_id,a.client_id,a.status AS enrollment_status,a.revoked_at,a.verified_email,a.verified_at,a.setup_intent_id,a.management_token,a.scope,a.contract_id,a.consent_text FROM autopay_enrollment_notifications n JOIN autopay_enrollments a ON a.id=n.enrollment_id WHERE n.status IN ("pending","sending") AND n.next_attempt_at<=NOW() AND (n.lease_until IS NULL OR n.lease_until<NOW()) AND a.installation_id=? AND a.processor_account_id=? AND a.livemode=0 ORDER BY n.id LIMIT 1 FOR UPDATE');$s->execute([$installation,$account]);$row=$s->fetch(PDO::FETCH_ASSOC);
+            $s=$pdo->prepare('SELECT n.id,n.enrollment_id,a.client_id,a.status AS enrollment_status,a.revoked_at,a.verified_email,a.verified_at,a.setup_intent_id,a.management_token,a.scope,a.contract_id,a.consent_text FROM autopay_enrollment_notifications n JOIN autopay_enrollments a ON a.id=n.enrollment_id WHERE n.status IN ("pending","sending") AND n.next_attempt_at<=NOW() AND (n.lease_until IS NULL OR n.lease_until<NOW()) AND a.installation_id=? AND a.processor_account_id=? AND a.livemode='.pa_autopay_livemode_flag().' ORDER BY n.id LIMIT 1 FOR UPDATE');$s->execute([$installation,$account]);$row=$s->fetch(PDO::FETCH_ASSOC);
             if(!$row){$pdo->commit();break;}
             $q=$pdo->prepare('SELECT email FROM clients WHERE id=?');$q->execute([$row['client_id']]);$email=(string)$q->fetchColumn();
             if($row['enrollment_status']!=='active'||$row['revoked_at']||!$row['verified_at']||!$row['setup_intent_id']||$row['verified_email']!==$email||!filter_var($email,FILTER_VALIDATE_EMAIL)){

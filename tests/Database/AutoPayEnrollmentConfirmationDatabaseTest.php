@@ -10,7 +10,7 @@ final class AutoPayEnrollmentConfirmationDatabaseTest extends TestCase {
     private array $config=['_stripe_secret_key'=>'sk_test_SYNTHETIC','app_host'=>'https://example.invalid'];
     protected function setUp():void {
         try{$this->pdo=migration_connection();$this->pdo->query('SELECT enrollment_id FROM autopay_enrollment_notifications LIMIT 0');}catch(Throwable){self::markTestSkipped('Migration115 required.');}
-        foreach(['APP_ENV'=>'test','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-enrollment-mail','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $k=>$v){$this->env[$k]=getenv($k);putenv($k.'='.$v);}
+        foreach(['APP_ENV'=>'test','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-enrollment-mail','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $k=>$v){$this->env[$k]=getenv($k);putenv($k.'='.$v);}
         $this->pdo->exec("INSERT INTO clients(name,email) VALUES('Synthetic payer','payer@example.invalid')");$this->client=(int)$this->pdo->lastInsertId();
         $this->pdo->prepare('INSERT INTO autopay_enrollments(client_id,scope,status,processor_account_id,installation_id,stripe_customer_id,method_type,consent_version,consent_text,verified_email,consent_at,consent_proof) VALUES (?,"business","pending","acct_SYNTHETIC","synthetic-enrollment-mail","cus_SYNTHETIC","card","test","Synthetic consent","payer@example.invalid",NOW(),REPEAT("a",64))')->execute([$this->client]);$this->auth=(int)$this->pdo->lastInsertId();
     }
@@ -33,7 +33,7 @@ final class AutoPayEnrollmentConfirmationDatabaseTest extends TestCase {
         $this->pdo->prepare('INSERT INTO public_links(document_type,document_id,token,expire_when_paid,revoked) VALUES ("invoice",?,?,1,1)')->execute([$this->invoice,$origin]);
         try{pa_autopay_context($this->pdo,$origin);self::fail('Paid origin reopened');}catch(DomainException){self::assertTrue(true);}
         $sent=[];$sender=static function($to,$subject,$body,$options)use(&$sent){$sent[]=[$to,$body,$options];return [true,''];};
-        putenv('AUTOPAY_BETA_ENABLED=false');self::assertSame(1,pa_autopay_deliver_notifications($this->pdo,$this->config,$sender)['sent']);self::assertSame(0,pa_autopay_deliver_notifications($this->pdo,$this->config,$sender)['sent']);
+        putenv('AUTOPAY_ENABLED=false');self::assertSame(1,pa_autopay_deliver_notifications($this->pdo,$this->config,$sender)['sent']);self::assertSame(0,pa_autopay_deliver_notifications($this->pdo,$this->config,$sender)['sent']);
         self::assertSame('payer@example.invalid',$sent[0][0]);self::assertStringContainsString('manage='.$this->token(),$sent[0][1]);self::assertStringContainsString('has not charged any existing invoice',$sent[0][1]);
         $context=pa_autopay_management_context($this->pdo,$this->token());self::assertSame($this->client,$context['client']['id']);self::assertFalse(pa_autopay_authority($context['client'],[]));
         self::assertSame(0,(int)$this->pdo->query('SELECT COUNT(*) FROM autopay_collections WHERE client_id='.$this->client)->fetchColumn());

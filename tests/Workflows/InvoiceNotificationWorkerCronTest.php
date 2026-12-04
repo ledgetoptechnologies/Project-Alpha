@@ -35,7 +35,7 @@ function project_invoice_notification_process(PDO $pdo, array $config, $sender =
     return ['claimed' => 4, 'sent' => 2, 'retry' => 1, 'suppressed' => 1];
 }
 function pa_autopay_deliver_notifications(PDO $pdo, array $config, $sender = null, int $limit = 25): array {
-    worker_test_event(['queue' => 'autopay', 'limit' => $limit, 'collection_enabled' => getenv('AUTOPAY_BETA_ENABLED')]);
+    worker_test_event(['queue' => 'autopay', 'limit' => $limit, 'collection_enabled' => getenv('AUTOPAY_ENABLED')]);
     if (getenv('TEST_AUTOPAY_FAILURE')) throw new RuntimeException('sensitive transport detail must not leak');
     return getenv('TEST_AUTOPAY_DELIVERY')
         ? ['sent' => 2, 'retried' => 1, 'suppressed' => 1]
@@ -148,7 +148,7 @@ PHP);
             'TEST_PROJECT_FAILURE' => '',
             'TEST_AUTOPAY_FAILURE' => '',
             'TEST_AUTOPAY_DELIVERY' => '',
-            'AUTOPAY_BETA_ENABLED' => 'false',
+            'AUTOPAY_ENABLED' => 'false',
         ], $environment);
         $process = proc_open(
             [PHP_BINARY, '-d', 'error_log=', $this->directory . '/cron/worker.php'],

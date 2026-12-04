@@ -10,27 +10,27 @@ final class AutoPayBetaTest extends TestCase
 {
     protected function tearDown(): void
     {
-        putenv('AUTOPAY_BETA_ENABLED');
+        putenv('AUTOPAY_ENABLED');
         putenv('APP_ENV');
     }
 
     public function testBetaIsDisabledByDefault(): void
     {
-        putenv('AUTOPAY_BETA_ENABLED');
+        putenv('AUTOPAY_ENABLED');
         putenv('APP_ENV');
         self::assertFalse(autopay_beta_enabled());
     }
 
     public function testProductionCannotEnableBeta(): void
     {
-        putenv('AUTOPAY_BETA_ENABLED=true');
+        putenv('AUTOPAY_ENABLED=true');
         putenv('APP_ENV=production');
         self::assertFalse(autopay_beta_enabled());
     }
 
     public function testInternalInterfaceCanBeExercisedOnlyInTest(): void
     {
-        putenv('AUTOPAY_BETA_ENABLED=true');
+        putenv('AUTOPAY_ENABLED=true');
         putenv('APP_ENV=test');
 
         $processor = new class implements AutoPayBetaProcessorInterface {
@@ -46,7 +46,7 @@ final class AutoPayBetaTest extends TestCase
 
     public function testServiceConstructionFailsClosed(): void
     {
-        putenv('AUTOPAY_BETA_ENABLED=false');
+        putenv('AUTOPAY_ENABLED=false');
         putenv('APP_ENV=test');
 
         $processor = new class implements AutoPayBetaProcessorInterface {

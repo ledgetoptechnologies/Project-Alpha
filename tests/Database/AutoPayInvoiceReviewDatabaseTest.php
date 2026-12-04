@@ -31,7 +31,7 @@ final class AutoPayInvoiceReviewDatabaseTest extends TestCase
         if (!preg_match('/^pa_autopay_review_[a-f0-9]{16}$/D', (string)getenv('MYSQL_DATABASE')) || getenv('DB_HOST') !== '127.0.0.1') self::fail('Isolated loopback AutoPay review database required.');
         $this->pdo = migration_connection();
         $this->pdo->query('SELECT generation FROM autopay_invoice_reviews LIMIT 0');
-        foreach (['APP_ENV' => 'test', 'AUTOPAY_BETA_ENABLED' => 'true', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-review-tests', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_reviewTEST'] as $key => $value) {
+        foreach (['APP_ENV' => 'test', 'AUTOPAY_ENABLED' => 'true', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-review-tests', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_reviewTEST'] as $key => $value) {
             $this->env[$key] = getenv($key); putenv($key . '=' . $value);
         }
         $this->client = $this->client();
