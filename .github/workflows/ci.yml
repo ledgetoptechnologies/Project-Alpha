@@ -116,6 +116,15 @@ jobs:
       - name: Frontend regression tests
         run: node --test tests/frontend/*.test.js
 
+      - name: Allow test triggers on the CI database
+        # Some database tests create a trigger to force a failure; with binary logging on,
+        # the app user needs this. CI's throwaway database only, never the deployed compose file.
+        shell: bash
+        run: |
+          root_password="$(docker compose exec -T db printenv MYSQL_ROOT_PASSWORD)"
+          test -n "$root_password"
+          docker compose exec -T -e MYSQL_PWD="$root_password" db mysql -uroot -e "SET GLOBAL log_bin_trust_function_creators=1"
+
       - name: PHPUnit
         run: docker compose exec -T web vendor/bin/phpunit --colors=always
 
