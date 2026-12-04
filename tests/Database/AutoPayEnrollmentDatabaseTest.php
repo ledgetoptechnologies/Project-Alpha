@@ -77,7 +77,7 @@ final class AutoPayEnrollmentDatabaseTest extends TestCase {
     }
     public function testGateRejectsProductionLiveKeyAndMissingInstallation():void {
         self::assertTrue(pa_autopay_enabled($this->config));self::assertFalse(pa_autopay_enabled(['_stripe_secret_key'=>'sk_live_synthetic']));
-        putenv('APP_ENV=production');self::assertFalse(pa_autopay_enabled($this->config));putenv('APP_ENV=test');putenv('AUTOPAY_INSTALLATION_ID');self::assertFalse(pa_autopay_enabled($this->config));
+        putenv('APP_ENV=production');self::assertFalse(pa_autopay_enabled($this->config));putenv('APP_ENV=test');putenv('AUTOPAY_INSTALLATION_ID=bad');self::assertFalse(pa_autopay_enabled($this->config));putenv('AUTOPAY_INSTALLATION_ID=synthetic-install');
     }
     public function testGeneralRecipientLinkCannotResolvePrivateClientOrRequestCode():void {
         $this->pdo->prepare('INSERT INTO invoices(client_id,status,total,balance_due,recipient_presentation_mode) VALUES (?,"unpaid",10,10,"general")')->execute([$this->clientId]);$id=(int)$this->pdo->lastInsertId();$token=bin2hex(random_bytes(24));

@@ -26,7 +26,7 @@ function pa_autopay_staff_client_authorizations(PDO $pdo, int $clientId, array $
     $statement = $pdo->prepare('SELECT id,scope,contract_id,status,method_type FROM autopay_enrollments
         WHERE client_id=? AND installation_id=? AND processor_account_id=? AND livemode='.pa_autopay_livemode_flag().'
         AND status IN ("pending","active") ORDER BY id DESC');
-    $statement->execute([$clientId, getenv('AUTOPAY_INSTALLATION_ID'), getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);
+    $statement->execute([$clientId, pa_autopay_installation_id(), pa_autopay_account_id()]);
     return $statement->fetchAll(PDO::FETCH_ASSOC);
 }
 

@@ -39,32 +39,66 @@ final class AutoPayProductionDatabaseTest extends TestCase
         foreach ($this->env as $key => $value) putenv($value === false ? $key : $key . '=' . $value);
     }
 
-    public function testProductionNeedsLiveModeAndKeysMustMatchTheMode(): void
+    public function testOnByDefaultWithTheKeyDecidingTheMode(): void
     {
         $live = ['_stripe_secret_key' => 'sk_live_synthetic'];
+        putenv('AUTOPAY_ENABLED');
+        putenv('AUTOPAY_BETA_ENABLED');
         putenv('APP_ENV=production');
-        self::assertFalse(autopay_beta_enabled(), 'Production stays off in test mode.');
-        self::assertFalse(StripeService::hasAutoPayKey($live));
-
-        putenv('AUTOPAY_MODE=live');
-        self::assertTrue(autopay_beta_enabled());
-        self::assertTrue(pa_autopay_livemode());
-        self::assertTrue(StripeService::hasAutoPayKey($live));
-        self::assertFalse(StripeService::hasAutoPayKey($this->config), 'A test key never runs live collections.');
-        self::assertTrue(pa_autopay_enabled($live));
+        self::assertTrue(pa_autopay_livemode($live));
+        self::assertTrue(pa_autopay_enabled($live), 'A live key turns AutoPay on in production with no settings.');
+        self::assertFalse(pa_autopay_switched_off(), 'The cron scripts do not stop before the key is loaded.');
+        self::assertTrue(pa_autopay_livemode(), 'Later checks without a config use the key last checked.');
+        self::assertFalse(pa_autopay_enabled($this->config), 'A test key never runs in production.');
 
         putenv('AUTOPAY_ENABLED=false');
-        self::assertFalse(autopay_beta_enabled());
-        putenv('AUTOPAY_ENABLED=true');
+        self::assertFalse(pa_autopay_enabled($live), 'AUTOPAY_ENABLED=false still turns it off.');
+        self::assertTrue(pa_autopay_switched_off());
+        putenv('AUTOPAY_ENABLED');
         putenv('AUTOPAY_STRIPE_ACCOUNT_ID=not-an-account');
         self::assertFalse(pa_autopay_enabled($live), 'The Stripe account binding is still required.');
+        putenv('AUTOPAY_STRIPE_ACCOUNT_ID=acct_PRODUCTION');
 
         putenv('APP_ENV=staging');
-        self::assertFalse(autopay_beta_enabled(), 'Live mode never runs outside production.');
-        putenv('AUTOPAY_MODE');
-        putenv('AUTOPAY_STRIPE_ACCOUNT_ID=acct_PRODUCTION');
+        self::assertFalse(pa_autopay_enabled($live), 'A live key never charges outside production.');
         self::assertTrue(pa_autopay_enabled($this->config));
-        self::assertFalse(pa_autopay_enabled($live), 'A live key never runs in test mode.');
+        self::assertFalse(pa_autopay_livemode($this->config));
+
+        putenv('AUTOPAY_MODE=live');
+        self::assertFalse(StripeService::hasAutoPayKey($this->config), 'A forced live mode rejects a test key.');
+        putenv('AUTOPAY_MODE');
+    }
+
+    public function testInstallationAndAccountAreDerivedAndStoredOnce(): void
+    {
+        $this->database();
+        $previous = $GLOBALS['pdo'] ?? null;
+        $GLOBALS['pdo'] = $this->pdo;
+        $saved = $this->pdo->query('SELECT config_value FROM app_config WHERE organization_id=0 AND config_key="autopay_installation_id"')->fetchColumn();
+        $this->pdo->exec('DELETE FROM app_config WHERE organization_id=0 AND config_key="autopay_installation_id"');
+        try {
+            putenv('AUTOPAY_INSTALLATION_ID');
+            // Ask the stored-value helper directly: the installation ID is cached per process.
+            $first = pa_autopay_stored('autopay_installation_id', fn() => 'pa-' . bin2hex(random_bytes(12)));
+            self::assertMatchesRegularExpression('/^pa-[a-f0-9]{24}$/D', $first);
+            self::assertSame($first, pa_autopay_stored('autopay_installation_id', fn() => 'pa-other'));
+
+            putenv('AUTOPAY_STRIPE_ACCOUNT_ID');
+            $slot = 'autopay_stripe_account_' . substr(hash('sha256', 'sk_test_stored'), 0, 16);
+            $this->pdo->prepare('INSERT INTO app_config (organization_id,config_key,config_value) VALUES (0,?,"acct_STORED") ON DUPLICATE KEY UPDATE config_value="acct_STORED"')->execute([$slot]);
+            self::assertSame('acct_STORED', pa_autopay_account_id(['_stripe_secret_key' => 'sk_test_stored']));
+            self::assertSame('', pa_autopay_account_id([]), 'No key, no account.');
+            // A recent failed lookup waits instead of calling Stripe again.
+            $waiting = 'autopay_stripe_account_' . substr(hash('sha256', 'sk_test_waiting'), 0, 16);
+            $this->pdo->prepare('INSERT INTO app_config (organization_id,config_key,config_value) VALUES (0,?,?) ON DUPLICATE KEY UPDATE config_value=VALUES(config_value)')->execute([$waiting, 'retry:' . (time() + 600)]);
+            self::assertSame('', pa_autopay_account_id(['_stripe_secret_key' => 'sk_test_waiting']));
+            $this->pdo->prepare('DELETE FROM app_config WHERE organization_id=0 AND config_key=?')->execute([$waiting]);
+            $this->pdo->prepare('DELETE FROM app_config WHERE organization_id=0 AND config_key=?')->execute([$slot]);
+        } finally {
+            $this->pdo->exec('DELETE FROM app_config WHERE organization_id=0 AND config_key="autopay_installation_id"');
+            if ($saved !== false) $this->pdo->prepare('INSERT INTO app_config (organization_id,config_key,config_value) VALUES (0,"autopay_installation_id",?)')->execute([$saved]);
+            $GLOBALS['pdo'] = $previous;
+        }
     }
 
     public function testTermsNameTheBusinessNoticeAndEveryWayToCancel(): void

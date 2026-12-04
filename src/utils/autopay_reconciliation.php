@@ -26,8 +26,8 @@ function pa_autopay_reconcile_collection(PDO $pdo,StripeService $stripe,array $c
     if(!pa_autopay_context_enabled($config))throw new DomainException('AutoPay reconciliation requires its configured Stripe context.');
     $context=$stripe->getReconciliationContext();
     if(($context['livemode']??null)!==pa_autopay_livemode() || ($context['account_id']??'')!==$row['processor_account_id']
-        || $row['processor_account_id']!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')
-        || $row['installation_id']!==(string)getenv('AUTOPAY_INSTALLATION_ID'))throw new DomainException('AutoPay reconciliation account mismatch.');
+        || $row['processor_account_id']!==pa_autopay_account_id()
+        || $row['installation_id']!==pa_autopay_installation_id())throw new DomainException('AutoPay reconciliation account mismatch.');
     $piId=(string)($row['stripe_payment_intent_id']?:$discoveredId);
     if(!preg_match('/^pi_[A-Za-z0-9_]+$/D',$piId))throw new DomainException('AutoPay reconciliation needs a known PaymentIntent.');
     $intent=$stripe->getPaymentIntentWithBalanceTransaction($piId);
@@ -74,7 +74,7 @@ function pa_autopay_reconcile_known_collections(PDO $pdo,StripeService $stripe,a
     $result=['checked'=>0,'reconciled'=>0,'errors'=>0];
     if(!pa_autopay_context_enabled($config) || !invoice_table_has_column($pdo,'autopay_collections','state'))return $result;
     $s=$pdo->prepare('SELECT * FROM autopay_collections WHERE stripe_payment_intent_id IS NOT NULL AND state<>"succeeded" AND financial_hold=0 AND installation_id=? AND processor_account_id=? ORDER BY updated_at,id LIMIT '.max(1,min(1000,$limit)));
-    $s->execute([(string)getenv('AUTOPAY_INSTALLATION_ID'),(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);
+    $s->execute([pa_autopay_installation_id(),pa_autopay_account_id()]);
     foreach($s->fetchAll(PDO::FETCH_ASSOC) as $row){
         $result['checked']++;
         try{if(pa_autopay_reconcile_collection($pdo,$stripe,$config,$row))$result['reconciled']++;}

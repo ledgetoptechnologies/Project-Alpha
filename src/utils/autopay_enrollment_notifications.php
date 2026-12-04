@@ -7,7 +7,7 @@ require_once __DIR__.'/invoice_notifications.php';
 function pa_autopay_deliver_enrollment_confirmations(PDO $pdo,array $config,?callable $sender=null,int $limit=25):array {
     $stats=['sent'=>0,'retried'=>0,'suppressed'=>0];
     if(!pa_autopay_context_enabled($config)||!invoice_table_has_column($pdo,'autopay_enrollment_notifications','enrollment_id'))return $stats;
-    $installation=(string)getenv('AUTOPAY_INSTALLATION_ID');$account=(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID');$limit=max(0,min(100,$limit));
+    $installation=pa_autopay_installation_id();$account=pa_autopay_account_id();$limit=max(0,min(100,$limit));
     // Bounded upgrade recovery for real, verified test enrollments only. Legacy
     // payment flags and unverified pending enrollments cannot create mail here.
     $scan=$pdo->prepare('INSERT IGNORE INTO autopay_enrollment_notifications(enrollment_id) SELECT a.id FROM autopay_enrollments a JOIN clients c ON c.id=a.client_id LEFT JOIN autopay_enrollment_notifications n ON n.enrollment_id=a.id WHERE n.id IS NULL AND a.status="active" AND a.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.effective_from IS NOT NULL AND a.setup_intent_id IS NOT NULL AND a.payment_method_id IS NOT NULL AND a.livemode='.pa_autopay_livemode_flag().' AND BINARY a.verified_email=BINARY c.email AND a.installation_id=? AND a.processor_account_id=? ORDER BY a.id LIMIT '.$limit);$scan->execute([$installation,$account]);

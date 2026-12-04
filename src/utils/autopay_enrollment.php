@@ -7,7 +7,7 @@ const PA_AUTOPAY_CONSENT_VERSION='2026-12-terms-v5';
 
 function pa_autopay_management_context(PDO $pdo,string $token):array {
     if(!preg_match('/^[a-f0-9]{64}$/D',$token))throw new DomainException('This management link is unavailable.');
-    $s=$pdo->prepare('SELECT a.contract_id,c.id,c.name,c.email FROM autopay_enrollments a JOIN clients c ON c.id=a.client_id WHERE a.management_token=? AND a.installation_id=? AND a.processor_account_id=?');$s->execute([$token,getenv('AUTOPAY_INSTALLATION_ID'),getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);$row=$s->fetch(PDO::FETCH_ASSOC);
+    $s=$pdo->prepare('SELECT a.contract_id,c.id,c.name,c.email FROM autopay_enrollments a JOIN clients c ON c.id=a.client_id WHERE a.management_token=? AND a.installation_id=? AND a.processor_account_id=?');$s->execute([$token,pa_autopay_installation_id(),pa_autopay_account_id()]);$row=$s->fetch(PDO::FETCH_ASSOC);
     if(!$row||!filter_var($row['email'],FILTER_VALIDATE_EMAIL))throw new DomainException('This management link is unavailable.');
     return ['client'=>['id'=>(int)$row['id'],'name'=>$row['name'],'email'=>$row['email']],'contract_id'=>(int)($row['contract_id']??0)];
 }
@@ -103,7 +103,7 @@ function pa_autopay_detach_unused_methods(PDO $pdo,array $config,?callable $tran
         AND NOT EXISTS (SELECT 1 FROM autopay_enrollments b WHERE b.payment_method_id=a.payment_method_id AND b.status IN ("pending","active"))
         AND NOT EXISTS (SELECT 1 FROM autopay_collections c WHERE BINARY c.payment_method_id=BINARY a.payment_method_id AND (c.state IN ("pending","processing","requires_action","held") OR c.financial_hold=1))
         GROUP BY a.payment_method_id ORDER BY MAX(a.revoked_at) DESC LIMIT '.max(1,min(100,$limit)));
-    $s->execute([(string)getenv('AUTOPAY_INSTALLATION_ID'),(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);
+    $s->execute([pa_autopay_installation_id(),pa_autopay_account_id()]);
     if($transport===null){require_once __DIR__.'/../services/StripeService.php';$stripe=StripeService::fromAppConfig($config);if(!$stripe)return 0;$transport=fn($method,$endpoint,$data,$key)=>$stripe->autoPayRequest($method,$endpoint,$data,$key);}
     // shortcut: newest revocations first, so a method Stripe keeps rejecting never blocks new ones; it is retried each run.
     $done=0;
@@ -130,7 +130,7 @@ function pa_autopay_enroll(PDO $pdo,array $context,array $session,array $input,a
         throw new DomainException('Choose which future invoices AutoPay covers and confirm your authorization.');
     }
     $method=(string)($input['method_type']??'us_bank_account');if(!in_array($method,['card','us_bank_account'],true))throw new DomainException('Choose card or US bank account.');
-    $client=$context['client'];$installation=(string)getenv('AUTOPAY_INSTALLATION_ID');$account=(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID');
+    $client=$context['client'];$installation=pa_autopay_installation_id();$account=pa_autopay_account_id();
     $base=rtrim((string)($config['app_host']??$config['base_url']??''),'/');
     if($base!==''&&!str_contains($base,'://'))$base='https://'.$base;
     if(!preg_match('#^https?://#',$base))throw new DomainException('Application URL is not configured.');
@@ -199,7 +199,7 @@ function pa_autopay_setup_event(PDO $pdo,array $event,array $config,callable $tr
         if(!$auth || $auth['status']!=='pending'){$pdo->rollBack();return false;}
         if($currentEmail!==$auth['verified_email'] || ($intent['id']??'')!==($object['id']??'') || ($method['id']??'')!==($intent['payment_method']??'') || ($auth['method_type']==='us_bank_account'&&empty($intent['mandate'])))throw new DomainException('AutoPay setup verification mismatch.');
         $m=$intent['metadata']??[];
-        if(($intent['status']??'')!=='succeeded' || ($intent['usage']??'')!=='off_session' || ($intent['livemode']??null)!==pa_autopay_livemode() || ($method['livemode']??null)!==pa_autopay_livemode() || ($intent['customer']??'')!==$auth['stripe_customer_id'] || ($method['customer']??'')!==$auth['stripe_customer_id'] || ($method['type']??'')!==$auth['method_type'] || (string)($m['pa_autopay_authorization_id']??'')!==(string)$id || (string)($m['pa_client_id']??'')!==(string)$auth['client_id'] || ($m['pa_autopay_installation_id']??'')!==$auth['installation_id'] || ($m['pa_autopay_account_id']??'')!==$auth['processor_account_id'] || $auth['installation_id']!==(string)getenv('AUTOPAY_INSTALLATION_ID') || $auth['processor_account_id']!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID'))throw new DomainException('AutoPay setup binding mismatch.');
+        if(($intent['status']??'')!=='succeeded' || ($intent['usage']??'')!=='off_session' || ($intent['livemode']??null)!==pa_autopay_livemode() || ($method['livemode']??null)!==pa_autopay_livemode() || ($intent['customer']??'')!==$auth['stripe_customer_id'] || ($method['customer']??'')!==$auth['stripe_customer_id'] || ($method['type']??'')!==$auth['method_type'] || (string)($m['pa_autopay_authorization_id']??'')!==(string)$id || (string)($m['pa_client_id']??'')!==(string)$auth['client_id'] || ($m['pa_autopay_installation_id']??'')!==$auth['installation_id'] || ($m['pa_autopay_account_id']??'')!==$auth['processor_account_id'] || $auth['installation_id']!==pa_autopay_installation_id() || $auth['processor_account_id']!==pa_autopay_account_id())throw new DomainException('AutoPay setup binding mismatch.');
         $pdo->prepare('UPDATE autopay_enrollments SET status="revoked",revoked_at=NOW() WHERE client_id=? AND scope=? AND contract_id <=> ? AND installation_id=? AND processor_account_id=? AND livemode='.pa_autopay_livemode_flag().' AND id<>? AND status IN ("active","pending")')->execute([$auth['client_id'],$auth['scope'],$auth['contract_id'],$auth['installation_id'],$auth['processor_account_id'],$id]);
         $last4=(string)($method[$method['type']]['last4']??'');if(!preg_match('/^[0-9]{4}$/D',$last4))$last4=null;
         $pdo->prepare('UPDATE autopay_enrollments SET status="active",payment_method_id=?,setup_intent_id=?,last4=?,verified_at=NOW(),effective_from=NOW(),management_token=COALESCE(management_token,?) WHERE id=?')->execute([$method['id'],$intent['id'],$last4,bin2hex(random_bytes(32)),$id]);
@@ -219,8 +219,8 @@ function pa_autopay_revoke(PDO $pdo,array $client,array $session,int $id): bool 
 
 /** Caller must establish verified client or staff authority. Zero disables all scopes. */
 function pa_autopay_revoke_authorization(PDO $pdo,array $client,int $id): bool {
-    $installation=(string)getenv('AUTOPAY_INSTALLATION_ID');
-    $account=(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID');
+    $installation=pa_autopay_installation_id();
+    $account=pa_autopay_account_id();
     if($id<0 || !preg_match('/^[a-zA-Z0-9_-]{8,64}$/D',$installation)
         || !preg_match('/^acct_[a-zA-Z0-9]+$/D',$account))throw new DomainException('AutoPay management is unavailable.');
     $pdo->beginTransaction();

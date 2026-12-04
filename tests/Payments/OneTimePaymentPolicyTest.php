@@ -20,10 +20,10 @@ final class OneTimePaymentPolicyTest extends TestCase
         self::assertStringNotContainsString('auto_charge_recurring.php', $crontab);
     }
 
-    public function testLegacyAutoChargeFailsClosedInProduction(): void
+    public function testLegacyAutoChargeStopsWhenAutoPayIsSwitchedOff(): void
     {
         putenv('APP_ENV=production');
-        putenv('AUTOPAY_ENABLED=true');
+        putenv('AUTOPAY_ENABLED=false');
         $output = [];
         $code = 0;
         exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($this->root . '/src/cron/auto_charge_recurring.php') . ' 2>&1', $output, $code);

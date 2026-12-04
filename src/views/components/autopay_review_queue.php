@@ -13,7 +13,7 @@ if (pa_autopay_context_enabled($appConfig) && pa_autopay_review_available($pdo))
             AND c.installation_id=? AND c.processor_account_id=?
             AND r.id=(SELECT MAX(latest.id) FROM autopay_invoice_reviews latest WHERE latest.collection_id=c.id)
         ORDER BY r.id DESC LIMIT 50');
-    $query->execute([getenv('AUTOPAY_INSTALLATION_ID'),getenv('AUTOPAY_STRIPE_ACCOUNT_ID')]);
+    $query->execute([pa_autopay_installation_id(),pa_autopay_account_id()]);
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $item) {
         if (pa_check_report_staff_access($pdo, $item['document_type'], (int)$item['document_id'], (int)($_SESSION['user']['id'] ?? 0))) $reviewQueue[] = $item;
     }

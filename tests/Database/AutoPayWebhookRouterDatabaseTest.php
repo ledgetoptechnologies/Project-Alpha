@@ -31,6 +31,7 @@ class StripeService {
  public static function fromAppConfig(array $config):self{return new self();}
  public static function webhookSecret(array $config):string{return $config['_stripe_webhook_secret'];}
  public static function hasAutoPayKey(array $config):bool{return $config['_stripe_secret_key']==='sk_test_SYNTHETIC';}
+ public static function secretKeyFromConfig(array $config):?string{return $config['_stripe_secret_key']??null;}
  public function autoPayRequest(string $method,string $endpoint,array $data=[],?string $key=null):array {
   $directory=dirname(__DIR__);file_put_contents($directory.'/calls.log',$method.' '.$endpoint."\n",FILE_APPEND);
   $fixtures=json_decode(file_get_contents($directory.'/responses.json'),true,512,JSON_THROW_ON_ERROR);

@@ -8,7 +8,7 @@ require_once __DIR__.'/autopay_enrollment_notifications.php';
 function pa_autopay_deliver_notifications(PDO $pdo,array $config,?callable $sender=null,int $limit=25):array {
     $stats=pa_autopay_deliver_enrollment_confirmations($pdo,$config,$sender,$limit);
     if(!invoice_table_has_column($pdo,'autopay_notifications','kind'))return $stats;
-    $installation=(string)getenv('AUTOPAY_INSTALLATION_ID');$account=(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID');
+    $installation=pa_autopay_installation_id();$account=pa_autopay_account_id();
     if(!preg_match('/^[a-zA-Z0-9_-]{8,64}$/D',$installation)||!preg_match('/^acct_[a-zA-Z0-9]+$/D',$account))return $stats;
     $scan=$pdo->prepare('INSERT IGNORE INTO autopay_notifications(collection_id,kind) SELECT id,CASE state WHEN "succeeded" THEN "receipt" ELSE state END FROM autopay_collections WHERE state IN ("succeeded","failed","requires_action") AND COALESCE(last_error,"") NOT LIKE "Canceled%" AND COALESCE(last_error,"")<>"Client opted out of automatic payment." AND (?="" OR installation_id=?) AND (?="" OR processor_account_id=?)');$scan->execute([$installation,$installation,$account,$account]);
     $sender??=[EmailService::class,'sendEmail'];
