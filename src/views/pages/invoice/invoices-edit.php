@@ -173,7 +173,7 @@ if (!empty($inv['contract_id'])) {
     <?php $issuerChoiceRow = $inv; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
     <input type="hidden" name="id" value="<?php echo (int)$inv['id']; ?>">
     <?php echo !$isGeneralRecipientInvoice?pricing_adjustment_override_controls($pdo,(int)($inv['organization_id']??$clientOrganizationId),'invoice',$id):''; ?>
-    <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr 1fr">
+    <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
       <div data-document-recipient-picker>
       <label style="position:relative;display:block">
         <div><?php echo $isGeneralRecipientInvoice ? 'Internal accounting client' : 'Client'; ?></div>
@@ -188,10 +188,6 @@ if (!empty($inv['contract_id'])) {
       </label>
       <?php endif; ?>
       </div>
-      <label>
-        <div>Due Date</div>
-        <input type="date" name="due_date" value="<?php echo htmlspecialchars($inv['due_date'] ?? ''); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
-      </label>
       <div>
         <?php echo render_tax_lookup_control('taxPercentInv', 'tax_percent', (float)($inv['tax_percent'] ?? 0)); ?>
       </div>
@@ -206,6 +202,10 @@ if (!empty($inv['contract_id'])) {
       <label>
         <div>Discount Value</div>
         <input id="discountValueInv" type="number" step="0.01" name="discount_value" value="<?php echo htmlspecialchars($inv['discount_value']); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
+      </label>
+      <label>
+        <div>Due Date</div>
+        <input type="date" name="due_date" value="<?php echo htmlspecialchars($inv['due_date'] ?? ''); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
       </label>
       <label>
         <div>Fulfillment Date</div>
