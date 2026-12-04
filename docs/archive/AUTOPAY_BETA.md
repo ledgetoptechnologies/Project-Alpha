@@ -1,6 +1,6 @@
 # AutoPay Beta Foundation
 
-> **Unavailable and not approved for production use.**
+> **Archived.** AutoPay is now available; see `docs/admin/autopay.md`. This page describes the early beta foundation.
 
 Project Alpha supports client-initiated, one-time invoice payments. It does not currently expose or run AutoPay.
 

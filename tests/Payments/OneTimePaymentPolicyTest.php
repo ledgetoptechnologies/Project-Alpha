@@ -23,12 +23,12 @@ final class OneTimePaymentPolicyTest extends TestCase
     public function testLegacyAutoChargeFailsClosedInProduction(): void
     {
         putenv('APP_ENV=production');
-        putenv('AUTOPAY_BETA_ENABLED=true');
+        putenv('AUTOPAY_ENABLED=true');
         $output = [];
         $code = 0;
         exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($this->root . '/src/cron/auto_charge_recurring.php') . ' 2>&1', $output, $code);
         putenv('APP_ENV');
-        putenv('AUTOPAY_BETA_ENABLED');
+        putenv('AUTOPAY_ENABLED');
         self::assertSame(78, $code, implode("\n", $output));
     }
 
@@ -82,7 +82,7 @@ final class OneTimePaymentPolicyTest extends TestCase
     public function testProductionDoesNotRenderNewAutoPayControls(): void
     {
         $before = [];
-        foreach (['APP_ENV'=>'production','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-production-test','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_TEST'] as $name=>$value) {
+        foreach (['APP_ENV'=>'production','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-production-test','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_TEST'] as $name=>$value) {
             $before[$name]=getenv($name);putenv($name.'='.$value);
         }
         try {

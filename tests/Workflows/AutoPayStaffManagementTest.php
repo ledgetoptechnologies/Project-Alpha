@@ -26,7 +26,7 @@ final class AutoPayStaffManagementTest extends TestCase
             INSERT INTO user_permissions_overrides VALUES(71002,NULL,"clients.edit",1),(71003,NULL,"clients.edit",1),(71003,NULL,"invoices.send",1),(71004,NULL,"clients.edit",1),(71004,NULL,"invoices.send",1);');
         $this->session = $_SESSION ?? null;
         $_SESSION = ['user' => ['id' => 71001, 'role' => 'admin'], 'csrf' => 'synthetic'];
-        foreach (['APP_ENV' => 'test', 'AUTOPAY_BETA_ENABLED' => 'false', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-management', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_SYNTHETIC'] as $key => $value) {
+        foreach (['APP_ENV' => 'test', 'AUTOPAY_ENABLED' => 'false', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-management', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_SYNTHETIC'] as $key => $value) {
             $this->environment[$key] = getenv($key); putenv($key . '=' . $value);
         }
     }

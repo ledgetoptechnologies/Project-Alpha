@@ -317,7 +317,7 @@ if ($isInvoice) {
     </div>
 
     <?php if ($isInvoice && pa_autopay_enabled($appConfig)): ?>
-    <div data-invoice-autopay-preview data-invoice-id="0" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong>AutoPay — test mode</strong><p data-autopay-preview-text>Choose a client to check authorization. Saving a draft never charges.</p></div>
+    <div data-invoice-autopay-preview data-invoice-id="0" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong><?php echo htmlspecialchars(pa_autopay_mode_label()); ?></strong><p data-autopay-preview-text>Choose a client to check authorization. Saving a draft never charges.</p></div>
     <?php endif; ?>
 
     <div class="doc-new-actions">

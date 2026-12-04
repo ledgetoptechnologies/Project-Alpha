@@ -182,7 +182,7 @@ cron_write_runtime_environment() {
     name="${entry%%=*}"
     value="${entry#*=}"
     case "$name" in
-      MYSQL_*|DB_*|APP_*|STRIPE_*|SMTP_*|BACKUP_*|NOTIFICATION_RELAY_*)
+      MYSQL_*|DB_*|APP_*|STRIPE_*|SMTP_*|BACKUP_*|NOTIFICATION_RELAY_*|AUTOPAY_*)
         printf 'export %s=%q\n' "$name" "$value" >> "$environment_file" || return 1
         ;;
     esac

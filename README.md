@@ -75,7 +75,7 @@ invoices show their service coverage and monthly-rate calculation. Pending and
 approved changes can be cancelled before they take effect. Draft initial terms
 are edited on the draft agreement; ended services require a new service period.
 Fixed-total installments and existing on-demand generation retain their separate
-behavior. Bank AutoPay is not enabled by this feature.
+behavior. Recurring invoices can be paid by AutoPay; see `docs/admin/autopay.md`.
 
 Migration `0111_recurring_service_schedule_versions.sql` is additive. Existing
 rates default to **Amount per invoice**, with no inferred monthly rate, historical
@@ -213,7 +213,7 @@ All HTTP requests enter through `public/index.php`. Application source is under 
 
 ## Scheduled Operations
 
-The cron image runs recurring invoice generation, backups, contract expiration, public-link expiration, audit schedules, invoice reminders, Stripe reconciliation, and merchant-rate synchronization. AutoPay is an unavailable beta foundation and is not scheduled or exposed.
+The cron image runs recurring invoice generation, backups, contract expiration, public-link expiration, audit schedules, invoice reminders, Stripe reconciliation, and merchant-rate synchronization. It also processes AutoPay collections when AutoPay is turned on; see `docs/admin/autopay.md`.
 
 See [Cron Service](cron/README.md) for the installed schedule and [Recurring Invoices](docs/RECURRING_INVOICES_SETUP.md) for billing behavior.
 

@@ -11,15 +11,21 @@ class StripeService {
         if (!preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D',(string)$this->apiKey)) throw new RuntimeException('AutoPay requires Stripe test credentials.');
     }
 
-    public static function hasAutoPayTestKey(array $config): bool {
-        $key=self::resolveSecret($config, ['_stripe_secret_key'], 'stripe_secret_key_enc');
-        return is_string($key) && (bool)preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D',$key);
+    /** AutoPay keys must match AUTOPAY_MODE: test keys in test mode, live keys in live mode. */
+    private static function autoPayKeyMatchesMode(?string $key): bool {
+        require_once __DIR__.'/../utils/autopay_beta.php';
+        $pattern=pa_autopay_livemode()?'/^(sk|rk)_live_[A-Za-z0-9]+$/D':'/^(sk|rk)_test_[A-Za-z0-9]+$/D';
+        return is_string($key) && (bool)preg_match($pattern,$key);
+    }
+
+    public static function hasAutoPayKey(array $config): bool {
+        return self::autoPayKeyMatchesMode(self::resolveSecret($config, ['_stripe_secret_key'], 'stripe_secret_key_enc'));
     }
 
     public function autoPayRequest(string $method,string $endpoint,array $data=[],?string $key=null): array {
         require_once __DIR__.'/../utils/autopay_beta.php';
-        $this->requireAutoPayTestCredentials();
-        if (!preg_match('/^(sk|rk)_test_[A-Za-z0-9]+$/D',(string)$this->apiKey)) throw new RuntimeException('AutoPay requires Stripe test credentials.');
+        require_autopay_beta();
+        if (!self::autoPayKeyMatchesMode((string)$this->apiKey)) throw new RuntimeException('The Stripe key does not match the AutoPay mode.');
         $account=$this->apiRequest('GET','account');
         if (($account['id']??'')!==(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')) throw new RuntimeException('AutoPay Stripe account does not match this installation.');
         return $this->apiRequest($method,$endpoint,$data,$key);

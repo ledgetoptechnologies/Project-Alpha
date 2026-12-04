@@ -67,7 +67,7 @@ function pa_autopay_authorization_for_invoice(PDO $pdo,array $invoice,array $con
     if(!pa_autopay_enabled($config))return null;
     if(array_key_exists('primary_client_id',$invoice) && !pa_autopay_project_scope_valid($pdo,$invoice))return null;
     $invoice['client_id']=$invoice['client_id']??$invoice['primary_client_id']??0;
-    $s=$pdo->prepare('SELECT * FROM autopay_enrollments WHERE client_id=? AND status="active" AND revoked_at IS NULL AND verified_at IS NOT NULL AND livemode=0 AND installation_id=? AND processor_account_id=? AND currency=? AND ((scope="agreement" AND contract_id=?) OR (scope="business" AND contract_id IS NULL)) ORDER BY (scope="agreement") DESC,id DESC LIMIT 1 FOR UPDATE');
+    $s=$pdo->prepare('SELECT * FROM autopay_enrollments WHERE client_id=? AND status="active" AND revoked_at IS NULL AND verified_at IS NOT NULL AND livemode='.pa_autopay_livemode_flag().' AND installation_id=? AND processor_account_id=? AND currency=? AND ((scope="agreement" AND contract_id=?) OR (scope="business" AND contract_id IS NULL)) ORDER BY (scope="agreement") DESC,id DESC LIMIT 1 FOR UPDATE');
     $s->execute([(int)$invoice['client_id'],(string)getenv('AUTOPAY_INSTALLATION_ID'),(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID'),strtolower((string)($invoice['currency']??$config['workforce_currency']??'usd')),(int)($invoice['contract_id']??0)]);
     $row=$s->fetch(PDO::FETCH_ASSOC);
     if($row && array_key_exists('primary_client_id',$invoice)){
@@ -161,7 +161,7 @@ function pa_autopay_run_one(PDO $pdo,array $config,?callable $transport=null): a
         require_once __DIR__ . '/check_reports.php';
         $checkBlocked = pa_check_report_lookup($pdo,$row['document_type'],(int)$row['document_id']) !== null;
         try { pa_check_report_assert_available($pdo,$row['document_type'],(int)$row['document_id']); } catch (DomainException $e) { $checkBlocked = true; }
-        $valid=!$checkBlocked && $invoice && $auth && $auth['status']==='active' && empty($auth['revoked_at']) && !empty($auth['verified_at']) && !$auth['livemode']
+        $valid=!$checkBlocked && $invoice && $auth && $auth['status']==='active' && empty($auth['revoked_at']) && !empty($auth['verified_at']) && (bool)$auth['livemode']===pa_autopay_livemode()
             && (int)$auth['client_id']===(int)$invoice['client_id'] && (int)$row['client_id']===(int)$invoice['client_id']
             && $auth['installation_id']===(string)getenv('AUTOPAY_INSTALLATION_ID') && $auth['processor_account_id']===(string)getenv('AUTOPAY_STRIPE_ACCOUNT_ID')
             && $row['installation_id']===$auth['installation_id'] && $row['processor_account_id']===$auth['processor_account_id']
@@ -176,7 +176,7 @@ function pa_autopay_run_one(PDO $pdo,array $config,?callable $transport=null): a
         $token=bin2hex(random_bytes(16));$pdo->prepare('UPDATE autopay_collections SET state="processing",attempt_count=attempt_count+1,first_attempt_at=COALESCE(first_attempt_at,NOW()),lease_token=?,lease_until=DATE_ADD(NOW(),INTERVAL 5 MINUTE) WHERE id=?')->execute([$token,$row['id']]);$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
     try {
-        if($transport===null){require_once __DIR__.'/../services/StripeService.php';$stripe=StripeService::fromAppConfig($config);if(!$stripe)throw new RuntimeException('Test processor unavailable.');$transport=[$stripe,'collectAutoPay'];}
+        if($transport===null){require_once __DIR__.'/../services/StripeService.php';$stripe=StripeService::fromAppConfig($config);if(!$stripe)throw new RuntimeException('Stripe is unavailable.');$transport=[$stripe,'collectAutoPay'];}
         $intent=$transport($row);
         pa_autopay_validate_intent($row,$intent);
         // Even a synchronous success waits for signed webhook accounting. Never mark ACH paid here.
@@ -200,10 +200,10 @@ function pa_autopay_validate_intent(array $row,array $intent): void
     if(($intent['status']??'')==='requires_payment_method' && array_key_exists('payment_method',$intent) && $intent['payment_method']===null){
         $failedMethod=$intent['last_payment_error']['payment_method']??null;
         if(is_array($failedMethod) && ($failedMethod['object']??'')==='payment_method'
-            && ($failedMethod['type']??'')===$row['method_type'] && ($failedMethod['livemode']??null)===false
+            && ($failedMethod['type']??'')===$row['method_type'] && ($failedMethod['livemode']??null)===pa_autopay_livemode()
             && ($failedMethod['customer']??'')===$row['stripe_customer_id'])$method=$failedMethod['id']??null;
     }
-    if(($intent['object']??'')!=='payment_intent' || !preg_match('/^pi_[A-Za-z0-9_]+$/',(string)($intent['id']??'')) || ($intent['livemode']??null)!==false
+    if(($intent['object']??'')!=='payment_intent' || !preg_match('/^pi_[A-Za-z0-9_]+$/',(string)($intent['id']??'')) || ($intent['livemode']??null)!==pa_autopay_livemode()
         || (!empty($row['stripe_payment_intent_id']) && $row['stripe_payment_intent_id']!==$intent['id'])
         || ($intent['amount']??null)!==(int)$row['amount_cents'] || ($intent['currency']??'')!==$row['currency']
         || ($intent['customer']??'')!==$row['stripe_customer_id'] || $method!==$row['payment_method_id']
@@ -228,7 +228,7 @@ function pa_autopay_handle_event(PDO $pdo,array $event,array $config,bool $signa
         if(!$collectionId)return false;
     }
     if(!$signatureVerified)throw new DomainException('AutoPay requires a verified webhook signature.');
-    if(!pa_autopay_test_context_enabled($config) || ($event['livemode']??null)!==false || !str_starts_with((string)$event['type'],'payment_intent.'))throw new DomainException('AutoPay event is outside the test-mode boundary.');
+    if(!pa_autopay_context_enabled($config) || ($event['livemode']??null)!==pa_autopay_livemode() || !str_starts_with((string)$event['type'],'payment_intent.'))throw new DomainException('AutoPay event does not match this installation mode.');
     $s=$pdo->prepare('SELECT * FROM autopay_collections WHERE id=?');$s->execute([$collectionId]);$row=$s->fetch(PDO::FETCH_ASSOC);
     if(!$row)throw new DomainException('Unknown collection.');
     pa_autopay_validate_intent($row,$intent);
@@ -262,7 +262,7 @@ function pa_autopay_hold_financial_event(PDO $pdo,array $object): void
 /** Release only an unsent reservation or a processor-confirmed canceled intent. */
 function pa_autopay_cancel_collection(PDO $pdo,int $id,array $config,?callable $transport=null): void
 {
-    if(!pa_autopay_enabled($config))throw new DomainException('AutoPay test mode is disabled.');
+    if(!pa_autopay_enabled($config))throw new DomainException('AutoPay is not enabled.');
     if($pdo->inTransaction())throw new LogicException('Cancellation owns its transaction.');
     $s=$pdo->prepare('SELECT * FROM autopay_collections WHERE id=?');$s->execute([$id]);$candidate=$s->fetch(PDO::FETCH_ASSOC);if(!$candidate)throw new DomainException('Collection not found.');
     $pdo->beginTransaction();
@@ -274,7 +274,7 @@ function pa_autopay_cancel_collection(PDO $pdo,int $id,array $config,?callable $
         if($row['state']!=='requires_action' || empty($row['stripe_payment_intent_id']))throw new DomainException('This collection must be reconciled with Stripe before another payment can be accepted.');
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
-    if($transport===null){require_once __DIR__.'/../services/StripeService.php';$stripe=StripeService::fromAppConfig($config);if(!$stripe)throw new DomainException('Stripe test connection unavailable.');$transport=static fn(array $r)=>$stripe->autoPayRequest('POST','payment_intents/'.rawurlencode($r['stripe_payment_intent_id']).'/cancel',[],$r['idempotency_key'].'-cancel');}
+    if($transport===null){require_once __DIR__.'/../services/StripeService.php';$stripe=StripeService::fromAppConfig($config);if(!$stripe)throw new DomainException('Stripe connection unavailable.');$transport=static fn(array $r)=>$stripe->autoPayRequest('POST','payment_intents/'.rawurlencode($r['stripe_payment_intent_id']).'/cancel',[],$r['idempotency_key'].'-cancel');}
     $intent=$transport($row);pa_autopay_validate_intent($row,$intent);
     if(($intent['status']??'')!=='canceled')throw new DomainException('Stripe has not confirmed cancellation.');
     $pdo->prepare('UPDATE autopay_collections SET state="failed",next_attempt_at=NULL,last_error="Canceled by processor." WHERE id=? AND state="requires_action"')->execute([$id]);

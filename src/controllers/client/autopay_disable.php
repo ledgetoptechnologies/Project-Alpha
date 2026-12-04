@@ -15,7 +15,13 @@ if (!csrf_validate() || !pa_autopay_staff_can_manage_client($pdo, $clientId, $ac
 $redirect = '/?page=client/client-details&id=' . $clientId;
 try {
     if (($_POST['confirm_disable_autopay'] ?? '') !== '1') throw new DomainException('Confirm that you want to turn off all future automatic payments for this client.');
-    pa_autopay_staff_disable_client($pdo, $clientId, $actorId, $appConfig);
+    if (pa_autopay_staff_disable_client($pdo, $clientId, $actorId, $appConfig)) {
+        $clientRow = $pdo->prepare('SELECT name, email FROM clients WHERE id = ?');
+        $clientRow->execute([$clientId]);
+        if ($row = $clientRow->fetch(PDO::FETCH_ASSOC)) {
+            pa_autopay_notify_change($row, 'AutoPay turned off', 'AutoPay has been turned off for your account. No new automatic payments will be made. Payments already submitted may still complete, and invoices remain due.', $appConfig);
+        }
+    }
     header('Location: ' . $redirect . '&autopay_disabled=1', true, 303);
 } catch (Throwable $error) {
     $message = $error instanceof DomainException ? $error->getMessage() : 'AutoPay could not be updated. Review the client account before collecting payment.';

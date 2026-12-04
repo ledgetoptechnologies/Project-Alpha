@@ -435,7 +435,7 @@ if (!empty($inv['contract_id'])) {
 
     <div>
       <?php require_once __DIR__.'/../../../utils/autopay_beta.php'; if(pa_autopay_enabled($appConfig)): ?>
-      <aside data-invoice-autopay-preview data-invoice-id="<?php echo (int)$inv['id']; ?>" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong>AutoPay — test mode</strong><p data-autopay-preview-text>Saving changes does not start a payment. Review the saved invoice before finalizing.</p></aside>
+      <aside data-invoice-autopay-preview data-invoice-id="<?php echo (int)$inv['id']; ?>" aria-live="polite" style="padding:12px;border:1px solid #cbd5e1;border-radius:8px"><strong><?php echo htmlspecialchars(pa_autopay_mode_label()); ?></strong><p data-autopay-preview-text>Saving changes does not start a payment. Review the saved invoice before finalizing.</p></aside>
       <?php endif; ?>
       <button type="submit" style="padding:10px 14px;border-radius:8px;border:0;background:var(--nav-accent);color:#fff;font-weight:600">Update Invoice</button>
     </div>

@@ -26,7 +26,7 @@ final class AutoPayDisableDatabaseTest extends TestCase
         if (!preg_match('/^pa_autopay_disable_[a-f0-9]{16}$/D', (string)getenv('MYSQL_DATABASE')) || getenv('DB_HOST') !== '127.0.0.1') self::fail('Isolated loopback AutoPay disable database required.');
         $this->pdo = migration_connection();
         $this->pdo->query('SELECT management_token FROM autopay_enrollments LIMIT 0');
-        foreach (['APP_ENV' => 'test', 'AUTOPAY_BETA_ENABLED' => 'true', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-disable-test', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_disableTEST'] as $key => $value) {
+        foreach (['APP_ENV' => 'test', 'AUTOPAY_ENABLED' => 'true', 'AUTOPAY_INSTALLATION_ID' => 'synthetic-disable-test', 'AUTOPAY_STRIPE_ACCOUNT_ID' => 'acct_disableTEST'] as $key => $value) {
             $this->env[$key] = getenv($key); putenv($key . '=' . $value);
         }
         $this->client = $this->client();
@@ -258,7 +258,7 @@ final class AutoPayDisableDatabaseTest extends TestCase
             self::assertSame('active', $this->row($id)['status']);
         }
         $this->authorization(['status' => 'pending']);
-        putenv('AUTOPAY_BETA_ENABLED=false');
+        putenv('AUTOPAY_ENABLED=false');
         $output = $this->publicController($this->row($id)['management_token'], ['proof' => $this->proof(), 'post' => []]);
         self::assertStringContainsString('AutoPay is off for all agreements', $output);
         $s = $this->pdo->prepare('SELECT COUNT(*) FROM autopay_enrollments WHERE client_id=? AND status IN ("pending","active")'); $s->execute([$this->client['id']]);
@@ -284,7 +284,7 @@ final class AutoPayDisableDatabaseTest extends TestCase
         $token = bin2hex(random_bytes(24));
         $this->pdo->prepare('INSERT INTO public_links(document_type,document_id,token,expires_at,expire_when_paid) VALUES ("invoice",?,?,DATE_ADD(NOW(),INTERVAL 1 DAY),0)')->execute([$invoice, $token]);
         foreach ([['test', 'true', 'Set up or manage AutoPay (test mode)'], ['test', 'false', 'Manage or turn off AutoPay (test mode)'], ['production', 'false', null]] as [$environment, $flag, $label]) {
-            putenv('APP_ENV=' . $environment); putenv('AUTOPAY_BETA_ENABLED=' . $flag);
+            putenv('APP_ENV=' . $environment); putenv('AUTOPAY_ENABLED=' . $flag);
             $root = dirname(__DIR__, 2);
             $payload = base64_encode(json_encode([$token, $this->config], JSON_THROW_ON_ERROR));
             $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . ';require ' . var_export($root . '/src/config/app.php', true) . ';[$token,$config]=json_decode(base64_decode(' . var_export($payload, true) . '),true);$appConfig=array_replace($appConfig,$config);session_id("synthetic-doc-disable-".bin2hex(random_bytes(8)));session_start();register_shutdown_function(static function(){if(session_status()===PHP_SESSION_ACTIVE)session_destroy();});$_SERVER["REMOTE_ADDR"]="127.0.0.24";$_SERVER["REQUEST_METHOD"]="GET";$_GET=["token"=>$token];require ' . var_export($root . '/src/controllers/public_view/public_doc.php', true) . ';';
@@ -307,7 +307,7 @@ final class AutoPayDisableDatabaseTest extends TestCase
         try { pa_autopay_staff_disable_client($this->pdo, $this->client['id'], 0, $this->config); self::fail('Unauthenticated staff disabled AutoPay.'); }
         catch (DomainException $error) { self::assertStringContainsString('permission', $error->getMessage()); }
         self::assertSame('active', $this->row($id)['status']);
-        putenv('AUTOPAY_BETA_ENABLED=false');
+        putenv('AUTOPAY_ENABLED=false');
         self::assertTrue(pa_autopay_staff_can_manage_client($this->pdo, $this->client['id'], $actor));
         self::assertTrue(pa_autopay_staff_disable_client($this->pdo, $this->client['id'], $actor, $this->config));
         self::assertFalse(pa_autopay_staff_disable_client($this->pdo, $this->client['id'], $actor, $this->config));

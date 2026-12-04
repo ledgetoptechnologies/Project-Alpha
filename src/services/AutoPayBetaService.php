@@ -3,8 +3,8 @@
 require_once __DIR__ . '/../utils/autopay_beta.php';
 
 /**
- * BETA / UNAVAILABLE: internal shape only. AutoPay has no production routes,
- * UI, scheduler, email workflow, or enabled Stripe implementation.
+ * Older internal interface, kept for its tests. The AutoPay feature itself lives in
+ * src/utils/autopay_*.php; see docs/admin/autopay.md.
  */
 interface AutoPayBetaProcessorInterface
 {
@@ -12,7 +12,7 @@ interface AutoPayBetaProcessorInterface
 }
 
 /**
- * BETA / UNAVAILABLE: every public method is protected by the fail-closed guard.
+ * Every public method is protected by the AutoPay guard.
  */
 final class AutoPayBetaService
 {

@@ -21,7 +21,7 @@ final class AutoPayWebhookRouterDatabaseTest extends TestCase
         $this->temporary=sys_get_temp_dir().'/pa-webhook-router-'.bin2hex(random_bytes(12));
         foreach(['controllers/webhook','utils','config','services'] as $dir)mkdir($this->temporary.'/'.$dir,0700,true);
         $source=dirname(__DIR__,2).'/src/';
-        foreach(['controllers/webhook/stripe_webhooks.php','utils/webhook_logger.php','utils/autopay_enrollment.php','utils/autopay_beta.php','config/db.php'] as $file)copy($source.$file,$this->temporary.'/'.$file);
+        foreach(['controllers/webhook/stripe_webhooks.php','utils/webhook_logger.php','utils/autopay_enrollment.php','utils/autopay_beta.php','utils/audit.php','utils/client_ip.php','config/db.php'] as $file)copy($source.$file,$this->temporary.'/'.$file);
         // Setup-only fixture: unrelated money handlers must not execute here.
         file_put_contents($this->temporary.'/utils/stripe_financial_events.php','<?php');
         file_put_contents($this->temporary.'/config/app.php','<?php $appConfig=["_stripe_secret_key"=>"sk_test_SYNTHETIC","_stripe_webhook_secret"=>"whsec_synthetic_router"];');
@@ -30,7 +30,7 @@ final class AutoPayWebhookRouterDatabaseTest extends TestCase
 class StripeService {
  public static function fromAppConfig(array $config):self{return new self();}
  public static function webhookSecret(array $config):string{return $config['_stripe_webhook_secret'];}
- public static function hasAutoPayTestKey(array $config):bool{return $config['_stripe_secret_key']==='sk_test_SYNTHETIC';}
+ public static function hasAutoPayKey(array $config):bool{return $config['_stripe_secret_key']==='sk_test_SYNTHETIC';}
  public function autoPayRequest(string $method,string $endpoint,array $data=[],?string $key=null):array {
   $directory=dirname(__DIR__);file_put_contents($directory.'/calls.log',$method.' '.$endpoint."\n",FILE_APPEND);
   $fixtures=json_decode(file_get_contents($directory.'/responses.json'),true,512,JSON_THROW_ON_ERROR);
@@ -40,7 +40,7 @@ class StripeService {
 }
 PHP);
         file_put_contents($this->temporary.'/flag','false');
-        file_put_contents($this->temporary.'/router.php','<?php if($_SERVER["REQUEST_METHOD"]==="GET"){echo "ready";return;}putenv("APP_ENV=staging");putenv("AUTOPAY_BETA_ENABLED=".trim(file_get_contents(__DIR__."/flag")));putenv("AUTOPAY_INSTALLATION_ID=synthetic-router-fixture");putenv("AUTOPAY_STRIPE_ACCOUNT_ID=acct_ROUTER");require __DIR__."/controllers/webhook/stripe_webhooks.php";');
+        file_put_contents($this->temporary.'/router.php','<?php if($_SERVER["REQUEST_METHOD"]==="GET"){echo "ready";return;}putenv("APP_ENV=staging");putenv("AUTOPAY_ENABLED=".trim(file_get_contents(__DIR__."/flag")));putenv("AUTOPAY_INSTALLATION_ID=synthetic-router-fixture");putenv("AUTOPAY_STRIPE_ACCOUNT_ID=acct_ROUTER");require __DIR__."/controllers/webhook/stripe_webhooks.php";');
         $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);self::assertIsResource($socket,$error);$address=stream_socket_get_name($socket,false);fclose($socket);$this->url='http://'.$address;
         $this->server=proc_open([PHP_BINARY,'-d','log_errors=1','-d','error_log='.$this->temporary.'/php.log','-S',$address,$this->temporary.'/router.php'],[0=>['pipe','r'],1=>['file',$this->temporary.'/server.log','a'],2=>['file',$this->temporary.'/server.log','a']],$pipes);self::assertIsResource($this->server);fclose($pipes[0]);
         for($i=0;$i<60;$i++){if(@file_get_contents($this->url,false,stream_context_create(['http'=>['timeout'=>0.2]]))==='ready')return;usleep(50000);}self::fail('HTTP fixture did not start.');

@@ -9,7 +9,7 @@ final class AutoPayStaffFinalizationDatabaseTest extends TestCase {
     private array $config=['_stripe_secret_key'=>'sk_test_SYNTHETIC','workforce_currency'=>'USD'];
     protected function setUp():void {
         try{$this->pdo=migration_connection();$this->pdo->query('SELECT effective_from FROM autopay_enrollments LIMIT 0');$this->pdo->query('SELECT generation FROM autopay_invoice_reviews LIMIT 0');}catch(Throwable){self::markTestSkipped('MySQL AutoPay and invoice review migrations required.');}
-        foreach(['APP_ENV'=>'test','AUTOPAY_BETA_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-staff-finalize','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value){$this->environment[$key]=getenv($key);putenv($key.'='.$value);}
+        foreach(['APP_ENV'=>'test','AUTOPAY_ENABLED'=>'true','AUTOPAY_INSTALLATION_ID'=>'synthetic-staff-finalize','AUTOPAY_STRIPE_ACCOUNT_ID'=>'acct_SYNTHETIC'] as $key=>$value){$this->environment[$key]=getenv($key);putenv($key.'='.$value);}
         $this->pdo->exec("INSERT INTO clients(name,email) VALUES('Synthetic staff finalization','never@example.invalid')");$this->client=(int)$this->pdo->lastInsertId();$this->authorization();
         $this->pdo->prepare('INSERT INTO invoices(client_id,status,subtotal,total,balance_due) VALUES (?,"draft",100,100,100)')->execute([$this->client]);$this->invoice=(int)$this->pdo->lastInsertId();
     }

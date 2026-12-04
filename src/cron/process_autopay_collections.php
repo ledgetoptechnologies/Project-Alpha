@@ -10,6 +10,7 @@ if (!autopay_beta_enabled()) {
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../utils/autopay_collection.php';
+require_once __DIR__ . '/../utils/autopay_enrollment.php';
 require_once __DIR__ . '/../utils/cron_state.php';
 
 $jobName = 'process_autopay_collections';
@@ -25,6 +26,8 @@ try {
         if (in_array($status, ['idle', 'disabled', 'busy'], true)) break;
         $counts[$status] = ($counts[$status] ?? 0) + 1;
     }
+    // Saved payment methods no authorization or open payment uses are removed from Stripe.
+    $counts['detached'] = pa_autopay_detach_unused_methods($pdo, $appConfig);
     cron_state_mark_success($pdo, $jobName, json_encode($counts, JSON_THROW_ON_ERROR));
 } catch (Throwable $error) {
     cron_state_mark_failure($pdo, $jobName, new RuntimeException('AutoPay worker failed; inspect collection state.'));

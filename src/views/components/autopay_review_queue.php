@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../utils/autopay_review.php';
 require_once __DIR__ . '/../../utils/check_report_staff.php';
 $reviewQueue = [];
-if (pa_autopay_test_context_enabled($appConfig) && pa_autopay_review_available($pdo)) {
+if (pa_autopay_context_enabled($appConfig) && pa_autopay_review_available($pdo)) {
     $query = $pdo->prepare('SELECT c.document_type,c.document_id,r.status,r.question_text
         FROM autopay_collections c JOIN autopay_invoice_reviews r ON r.collection_id=c.id
         LEFT JOIN invoices i ON c.document_type="invoice" AND i.id=c.document_id AND i.public_id=r.document_public_id
