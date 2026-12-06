@@ -116,6 +116,16 @@ $serviceDate = static fn($value): string => $value ? date('M j, Y', strtotime((s
         <?php endforeach; ?>
         <div class="service-more">
         <?php if ($service['status'] !== 'ended'): ?>
+          <?php if (!empty($service['next_invoice_date']) && in_array($service['status'], ['active', 'paused'], true) && $service['approval_status'] === 'approved' && !$serviceChanges): ?>
+            <details><summary>Change next invoice date</summary>
+              <form method="post" action="/?page=long-term-recurring-service-action" class="service-grid" onsubmit="return confirm('Move the next invoice to this date? Later invoices repeat on the same day of each period.')">
+                <input type="hidden" name="csrf" value="<?= $serviceEscape(csrf_token()) ?>"><input type="hidden" name="contract_id" value="<?= (int)$id ?>"><input type="hidden" name="service_id" value="<?= $serviceId ?>"><input type="hidden" name="service_action" value="reschedule">
+                <label>Next invoice date<input type="date" name="next_invoice_date" required min="<?= $serviceEscape(date('Y-m-d')) ?>" value="<?= $serviceEscape($service['next_invoice_date']) ?>"></label>
+                <p class="service-help service-wide">Later invoices repeat on this day of each period. Skipped days are not billed, and periods already invoiced cannot be billed again. The client is not emailed.</p>
+                <div class="service-wide"><button type="submit" class="btn btn-sm">Move next invoice</button></div>
+              </form>
+            </details>
+          <?php endif; ?>
           <?php if (empty($service['next_invoice_date'])): ?>
             <p class="service-help">This service has no scheduled invoice. Set its initial terms in the draft agreement before starting billing, or add a new service for a new coverage period.</p>
           <?php elseif (!$serviceChanges): ?>

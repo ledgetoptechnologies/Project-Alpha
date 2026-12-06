@@ -66,6 +66,17 @@ final class RecurringServicePanelRenderTest extends TestCase
         self::assertStringContainsString('Save change for renewal', $html);
     }
 
+    public function testNextInvoiceDateCanBeMovedOnlyWithoutAQueuedChange(): void
+    {
+        $html = $this->render();
+        self::assertStringContainsString('Change next invoice date', $html);
+        self::assertStringContainsString('name="service_action" value="reschedule"', $html);
+        self::assertStringContainsString('name="next_invoice_date" required min="', $html);
+        $change = ['id'=>3,'recurring_service_id'=>9,'state'=>'approved','effective_date'=>'2027-01-01','new_values'=>'{}'];
+        self::assertStringNotContainsString('Change next invoice date', $this->render([$change]));
+        self::assertStringNotContainsString('Change next invoice date', $this->render([], 'per_invoice', ['status'=>'ended']));
+    }
+
     public function testInstallmentsDoNotOfferConversionToRecurringAmounts(): void
     {
         $html = $this->render([], 'fixed_total');

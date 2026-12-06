@@ -18,7 +18,7 @@ if (!$contract) {
   echo '<p>Contract not found</p>';
   return;
 }
-try{$contract=DocumentPolicy::assertMutable($pdo,'contract',$id,'commercial');}catch(DocumentLockedException $locked){http_response_code(409);echo '<div class="alert alert-warning">'.htmlspecialchars($locked->getMessage()).' <a href="/?page=contract/contract-details&id='.$id.'">Return to contract</a></div>';return;}
+try{$contract=DocumentPolicy::assertMutable($pdo,'contract',$id,'commercial');}catch(DocumentLockedException $locked){http_response_code(409);$lockedType=$pdo->prepare('SELECT contract_type FROM contracts WHERE id=?');$lockedType->execute([$id]);$lockedPage=$lockedType->fetchColumn()==='long_term'?'contract/long-term-contract-details':'contract/contract-details';echo '<div class="alert alert-warning">'.htmlspecialchars($locked->getMessage()).' <a href="/?page='.$lockedPage.'&id='.$id.'">Return to contract</a></div>';return;}
 // Resolve display fields from the policy-checked row's current recipient.
 // Never replace its authoritative document fields with an earlier joined row.
 $recipient = $pdo->prepare('SELECT c.name AS client_name, c.organization_id AS client_organization_id, o.name AS client_organization_name FROM clients c LEFT JOIN organizations o ON o.id=c.organization_id WHERE c.id=?');

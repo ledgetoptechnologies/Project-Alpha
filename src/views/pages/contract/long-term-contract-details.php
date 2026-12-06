@@ -126,8 +126,10 @@ $isOngoing = empty($contract['end_date']);
   ?>
   <div class="no-print document-actions contract-actions">
     <a href="/?page=contract/contracts-list&amp;kind=recurring" class="btn btn-sm btn-muted">&larr; Contracts</a>
-    <?php if (in_array($contractStatus, ['pending', 'active', 'paused'], true)): ?>
+    <?php if (in_array($contractStatus, ['draft', 'pending'], true) && empty($contract['signed_at']) && empty($contract['signed_pdf_path'])): ?>
       <a href="/?page=contract/contracts-edit&id=<?php echo (int)$id; ?>" class="btn btn-sm btn-primary">Edit</a>
+    <?php elseif (in_array($contractStatus, ['pending', 'active', 'paused'], true)): ?>
+      <a href="#recurring-services" class="btn btn-sm btn-primary" title="Signed contracts are locked. Change services, rates and invoice dates here.">Change Billing</a>
     <?php endif; ?>
     <?php if ($isOpenContract): ?>
       <form method="post" action="/?page=contract/email-send">

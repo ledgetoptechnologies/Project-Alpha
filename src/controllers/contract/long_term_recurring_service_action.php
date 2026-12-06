@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../utils/recurring_billing.php';
 $contractId = (int)($_POST['contract_id'] ?? 0);
 $serviceId = (int)($_POST['service_id'] ?? 0);
 $action = strtolower(trim((string)($_POST['service_action'] ?? '')));
-if ($contractId <= 0 || $serviceId <= 0 || !in_array($action, ['approve', 'pause', 'resume', 'end', 'approve_change', 'cancel_change'], true)) {
+if ($contractId <= 0 || $serviceId <= 0 || !in_array($action, ['approve', 'pause', 'resume', 'end', 'reschedule', 'approve_change', 'cancel_change'], true)) {
     header('Location: /?page=contract/contracts-list&kind=recurring&error=' . urlencode('Invalid recurring service action.'));
     exit;
 }
@@ -67,6 +67,11 @@ try {
         if (($service['contract_status'] ?? '') !== 'active') throw new RuntimeException('Resume the long-term contract before resuming an individual service.');
         $pdo->prepare('UPDATE contract_recurring_services SET status="active" WHERE id=?')->execute([$serviceId]);
         $type = 'service_resumed';
+    } elseif ($action === 'reschedule') {
+        $newDate = pa_recurring_service_reschedule_date($pdo, $service, trim((string)($_POST['next_invoice_date'] ?? '')), date('Y-m-d'));
+        $pdo->prepare('UPDATE contract_recurring_services SET next_invoice_date=?,billing_anchor_date=? WHERE id=?')->execute([$newDate, $newDate, $serviceId]);
+        $type = 'service_updated';
+        $summaryVerb = 'Moved the next invoice to ' . date('M j, Y', strtotime($newDate)) . ' for';
     } else {
         $open = $pdo->prepare("SELECT * FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved') FOR UPDATE");
         $open->execute([$serviceId]);

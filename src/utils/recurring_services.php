@@ -248,6 +248,34 @@ function pa_recurring_services_due(PDO $pdo, int $contractId, string $throughDat
     return array_map(fn(array $service): array => pa_recurring_service_apply_change($pdo, $service), $stmt->fetchAll(PDO::FETCH_ASSOC));
 }
 
+/**
+ * Validates moving a service's next invoice to $date. Later invoices repeat on that day,
+ * so the date also becomes the billing anchor. Periods already invoiced cannot be billed again.
+ */
+function pa_recurring_service_reschedule_date(PDO $pdo, array $service, string $date, string $today): string
+{
+    if (!in_array((string)($service['status'] ?? ''), ['active', 'paused'], true) || ($service['approval_status'] ?? '') !== 'approved') {
+        throw new DomainException('Only an approved active or paused service can be rescheduled.');
+    }
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    if (!$parsed || $parsed->format('Y-m-d') !== $date) throw new DomainException('Choose a valid next invoice date.');
+    if ($date < $today) throw new DomainException('The next invoice date cannot be in the past.');
+    if (!empty($service['effective_until']) && $date > (string)$service['effective_until']) {
+        throw new DomainException('The next invoice date is after the service end date.');
+    }
+    $queued = $pdo->prepare("SELECT 1 FROM contract_recurring_service_changes WHERE recurring_service_id=? AND state IN ('pending','approved') LIMIT 1");
+    $queued->execute([(int)$service['id']]);
+    if ($queued->fetchColumn()) throw new DomainException('Cancel the scheduled rate change before moving the next invoice date.');
+    $covered = $pdo->prepare('SELECT MAX(coverage_end) FROM recurring_invoice_coverage WHERE recurring_service_id=?');
+    $covered->execute([(int)$service['id']]);
+    $coveredUntil = (string)($covered->fetchColumn() ?: '');
+    if ($coveredUntil !== '' && $date < $coveredUntil) {
+        throw new DomainException('Invoices already cover this service through ' . date('M j, Y', strtotime($coveredUntil . ' -1 day')) . '. Choose ' . date('M j, Y', strtotime($coveredUntil)) . ' or later.');
+    }
+    pa_recurring_service_period_end(array_replace($service, ['billing_anchor_date' => $date]), $date);
+    return $date;
+}
+
 function pa_recurring_services_exist(PDO $pdo, int $contractId): bool
 {
     $stmt = $pdo->prepare('SELECT 1 FROM contract_recurring_services WHERE contract_id=? LIMIT 1');
