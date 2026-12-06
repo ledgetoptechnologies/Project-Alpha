@@ -187,6 +187,7 @@ body.nav-open{overflow:hidden}
 .document-actions{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
 .document-actions form{display:inline-flex;margin:0}
 .document-actions .btn{min-height:32px}
+.document-actions .doc-menu form{display:flex}
 
 /* inputs */
 .input{padding:10px;border-radius:8px;border:1px solid #ddd;width:100%;font-family:inherit;font-size:14px;background:#fff;color:#0b1220}
@@ -1177,6 +1178,7 @@ body.nav-open{overflow:hidden}
 .doc-list .pa-table td:first-child{white-space:nowrap}
 .doc-list .pa-table td:nth-child(2){min-width:200px}
 .doc-menu-cell{width:1%;text-align:right}
+.doc-row-actions{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .doc-menu{position:relative;display:inline-block}
 .doc-menu > summary{list-style:none}
 .doc-menu > summary::-webkit-details-marker{display:none}

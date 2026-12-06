@@ -60,7 +60,7 @@ final class RecurringServicePanelRenderTest extends TestCase
     public function testNewApprovalIsNotInferredFromPreviouslyApprovedService(): void
     {
         $html = $this->render();
-        self::assertStringContainsString('Change rate or billing frequency at renewal', $html);
+        self::assertStringContainsString('Change rate or billing frequency</summary>', $html);
         self::assertStringContainsString('name="next_invoice_date" value="2027-01-01"', $html);
         self::assertDoesNotMatchRegularExpression('/name="client_approved"[^>]*checked/', $html);
         self::assertStringContainsString('Save change for renewal', $html);

@@ -118,103 +118,99 @@ $isOngoing = empty($contract['end_date']);
   <div style="text-align:center;color:#6b7280;margin-bottom:16px;font-size:13px">Recurring Billing Agreement</div>
   
   <?php if (!defined('PDF_MODE') && !defined('PUBLIC_VIEW')): ?>
-  <div class="no-print document-actions">
-    <a href="javascript:history.back()" class="btn btn-sm">Back</a>
-    <a href="/?page=contract/long-term-contract-pdf&id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="btn btn-sm">View PDF</a>
-    <a href="/?page=contract/long-term-contract-pdf&id=<?php echo (int)$id; ?>" download="longterm-contract-<?php echo htmlspecialchars($contract['doc_number'] ?? $contract['id']); ?>.pdf" class="btn btn-sm">Download</a>
-    <?php $contractStatus = strtolower((string)($contract['status'] ?? '')); ?>
+  <?php
+    $contractStatus = strtolower((string)($contract['status'] ?? ''));
+    $csrfField = '<input type="hidden" name="csrf" value="' . htmlspecialchars(csrf_token()) . '"><input type="hidden" name="id" value="' . (int)$id . '">';
+    $canGenerateFirstInvoice = pa_long_term_can_start_billing($pdo, $contract);
+    $isOpenContract = !in_array($contractStatus, ['denied','cancelled','void'], true);
+  ?>
+  <div class="no-print document-actions contract-actions">
+    <a href="/?page=contract/contracts-list&amp;kind=recurring" class="btn btn-sm btn-muted">&larr; Contracts</a>
     <?php if (in_array($contractStatus, ['pending', 'active', 'paused'], true)): ?>
-      <a href="/?page=contract/contracts-edit&id=<?php echo (int)$id; ?>" class="btn btn-sm">Edit</a>
+      <a href="/?page=contract/contracts-edit&id=<?php echo (int)$id; ?>" class="btn btn-sm btn-primary">Edit</a>
     <?php endif; ?>
-    <?php if (!in_array($contractStatus, ['denied','cancelled','void'], true)): ?>
-      <form method="post" action="/?page=contract/email-send" style="display:inline">
+    <?php if ($isOpenContract): ?>
+      <form method="post" action="/?page=contract/email-send">
         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
         <input type="hidden" name="type" value="contract">
         <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
         <input type="hidden" name="redirect_to" value="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>">
         <button type="submit" class="btn btn-sm">Email</button>
       </form>
+      <button type="button" onclick="generatePublicLink()" class="btn btn-sm">Share Link</button>
     <?php endif; ?>
     <?php if (in_array($contractStatus, ['draft','pending'], true) && empty($contract['signed_at']) && empty($contract['signed_pdf_path'])): ?>
-      <form method="post" action="/?page=contract/contract-sign" enctype="multipart/form-data" style="display:inline-flex;gap:6px;align-items:center">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
+      <form method="post" action="/?page=contract/contract-sign" enctype="multipart/form-data">
+        <?php echo $csrfField; ?>
         <input id="upload-signed-lt" type="file" name="signed_pdf" accept="application/pdf,.pdf" style="display:none" data-submit-on-file required>
         <button type="button" data-file-picker-target="upload-signed-lt" class="btn btn-sm">Upload Signed PDF</button>
       </form>
     <?php endif; ?>
-    <?php if (!empty($contract['signed_pdf_path'])): ?>
-      <a href="<?php echo htmlspecialchars($contract['signed_pdf_path']); ?>" target="_blank" rel="noopener" class="btn btn-sm btn-success">View Signed PDF</a>
-    <?php endif; ?>
-    <?php
-      $canGenerateFirstInvoice = pa_long_term_can_start_billing($pdo, $contract);
-      $firstInvoiceButtonLabel = 'Start Billing';
-    ?>
     <?php if ($canGenerateFirstInvoice): ?>
-      <form method="post" action="/?page=long-term-contract-start-billing" style="display:inline">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm"><?php echo htmlspecialchars($firstInvoiceButtonLabel); ?></button>
+      <form method="post" action="/?page=long-term-contract-start-billing">
+        <?php echo $csrfField; ?>
+        <button type="submit" class="btn btn-sm btn-success">Start Billing</button>
       </form>
     <?php endif; ?>
-    <?php if ($latestLongTermInvoice): ?>
-      <?php if (empty($latestLongTermInvoice['sent_at'])): ?>
-        <form method="post" action="/?page=invoice/email-send" style="display:inline">
+    <?php if ($latestLongTermInvoice && empty($latestLongTermInvoice['sent_at'])): ?>
+      <form method="post" action="/?page=invoice/email-send">
+        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+        <input type="hidden" name="type" value="invoice">
+        <input type="hidden" name="id" value="<?php echo (int)$latestLongTermInvoice['id']; ?>">
+        <input type="hidden" name="redirect_to" value="/?page=invoice/invoice-details&id=<?php echo (int)$latestLongTermInvoice['id']; ?>">
+        <button type="submit" class="btn btn-sm">Email Latest Invoice</button>
+      </form>
+    <?php endif; ?>
+
+    <details class="doc-menu"><summary class="btn btn-sm">Documents</summary>
+      <div class="doc-actions">
+        <a href="/?page=contract/long-term-contract-pdf&id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="btn btn-sm">View PDF</a>
+        <a href="/?page=contract/long-term-contract-pdf&id=<?php echo (int)$id; ?>" download="longterm-contract-<?php echo htmlspecialchars($contract['doc_number'] ?? $contract['id']); ?>.pdf" class="btn btn-sm">Download PDF</a>
+        <?php if (!empty($contract['signed_pdf_path'])): ?>
+          <a href="<?php echo htmlspecialchars($contract['signed_pdf_path']); ?>" target="_blank" rel="noopener" class="btn btn-sm">View Signed PDF</a>
+        <?php endif; ?>
+      </div>
+    </details>
+
+    <details class="doc-menu"><summary class="btn btn-sm">Billing</summary>
+      <div class="doc-actions">
+        <?php if ($latestLongTermInvoice): ?>
+          <a href="/?page=invoice/invoice-details&id=<?php echo (int)$latestLongTermInvoice['id']; ?>" class="btn btn-sm">Latest Invoice</a>
+        <?php endif; ?>
+        <a href="/?page=invoice/invoices-list&kind=recurring&contract_id=<?php echo (int)$id; ?>" class="btn btn-sm">All Invoices &amp; Payments</a>
+        <a href="#recurring-services" class="btn btn-sm">Services &amp; Schedule</a>
+        <?php if ($contractStatus === 'active'): ?>
+          <form method="post" action="/?page=long-term-contract-pause"><?php echo $csrfField; ?><button type="submit" class="btn btn-sm">Pause Billing</button></form>
+        <?php elseif ($contractStatus === 'paused'): ?>
+          <form method="post" action="/?page=long-term-contract-resume"><?php echo $csrfField; ?><button type="submit" class="btn btn-sm">Resume Billing</button></form>
+        <?php endif; ?>
+      </div>
+    </details>
+
+    <details class="doc-menu"><summary class="btn btn-sm">More</summary>
+      <div class="doc-actions">
+        <form method="post" action="/?page=document-date-update" onsubmit="return confirm('Update document date to today? This will refresh the date shown on the PDF.');">
           <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-          <input type="hidden" name="type" value="invoice">
-          <input type="hidden" name="id" value="<?php echo (int)$latestLongTermInvoice['id']; ?>">
-          <input type="hidden" name="redirect_to" value="/?page=invoice/invoice-details&id=<?php echo (int)$latestLongTermInvoice['id']; ?>">
-          <button type="submit" class="btn btn-sm">Email Latest Invoice</button>
+          <input type="hidden" name="type" value="contract">
+          <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
+          <button type="submit" class="btn btn-sm">Update Document Date</button>
         </form>
-      <?php else: ?>
-        <a href="/?page=invoice/invoice-details&id=<?php echo (int)$latestLongTermInvoice['id']; ?>" class="btn btn-sm">Latest Invoice</a>
-      <?php endif; ?>
-    <?php endif; ?>
-    <a href="/?page=invoice/invoices-list&kind=recurring&contract_id=<?php echo (int)$id; ?>" class="btn btn-sm">Invoice History</a>
-    <?php if ($contractStatus === 'active'): ?>
-      <form method="post" action="/?page=long-term-contract-pause" style="display:inline">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm">Pause Billing</button>
-      </form>
-    <?php elseif ($contractStatus === 'paused'): ?>
-      <form method="post" action="/?page=long-term-contract-resume" style="display:inline">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm">Resume Billing</button>
-      </form>
-    <?php endif; ?>
-    <?php if (in_array($contractStatus, ['pending', 'active', 'paused'], true)): ?>
-      <form method="post" action="/?page=long-term-contract-terminate" style="display:inline" onsubmit="return confirm('Terminate this long-term contract? Future recurring invoices will stop.');">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm">Terminate</button>
-      </form>
-    <?php endif; ?>
-    <?php if (!in_array($contractStatus, ['cancelled', 'completed', 'void'], true)): ?>
-      <form method="post" action="/?page=contract/contract-void" onsubmit="return confirm('Void this contract and linked invoices?')" style="display:inline">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm">Void</button>
-      </form>
-    <?php endif; ?>
-    <?php if (in_array($contractStatus, ['denied', 'cancelled', 'void'], true)): ?>
-      <form method="post" action="/?page=document-reenable" style="display:inline" onsubmit="return confirm('Re-enable this contract? It will be set back to pending status.');">
-        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-        <input type="hidden" name="type" value="contract">
-        <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="btn btn-sm">Re-enable</button>
-      </form>
-    <?php endif; ?>
-    <form method="post" action="/?page=document-date-update" style="display:inline" onsubmit="return confirm('Update document date to today? This will refresh the date shown on the PDF.');">
-      <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-      <input type="hidden" name="type" value="contract">
-      <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
-      <button type="submit" class="btn btn-sm">Update Document Date</button>
-    </form>
-    <?php if (!in_array($contractStatus, ['denied','cancelled','void'], true)): ?>
-      <button type="button" onclick="generatePublicLink()" class="btn btn-sm">Share Link</button>
-    <?php endif; ?>
+        <?php if (in_array($contractStatus, ['denied', 'cancelled', 'void'], true)): ?>
+          <form method="post" action="/?page=document-reenable" onsubmit="return confirm('Re-enable this contract? It will be set back to pending status.');">
+            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+            <input type="hidden" name="type" value="contract">
+            <input type="hidden" name="id" value="<?php echo (int)$id; ?>">
+            <button type="submit" class="btn btn-sm">Re-enable</button>
+          </form>
+        <?php endif; ?>
+        <?php if (in_array($contractStatus, ['pending', 'active', 'paused'], true)): ?>
+          <form method="post" action="/?page=long-term-contract-terminate" onsubmit="return confirm('Terminate this long-term contract? Future recurring invoices will stop.');"><?php echo $csrfField; ?><button type="submit" class="btn btn-sm btn-danger">Terminate</button></form>
+        <?php endif; ?>
+        <?php if (!in_array($contractStatus, ['cancelled', 'completed', 'void'], true)): ?>
+          <form method="post" action="/?page=contract/contract-void" onsubmit="return confirm('Void this contract and linked invoices?')"><?php echo $csrfField; ?><button type="submit" class="btn btn-sm btn-danger">Void</button></form>
+        <?php endif; ?>
+      </div>
+    </details>
   </div>
   <?php if (!empty($_GET['emailed'])): ?>
     <div class="no-print" style="margin:10px 0;padding:10px 12px;border-radius:8px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0">Email sent.</div>
@@ -248,6 +244,8 @@ $isOngoing = empty($contract['end_date']);
     <div class="no-print" style="margin:10px 0;padding:10px 12px;border-radius:8px;background:#fff1f2;color:#9f1239;border:1px solid #fda4af"><?php echo htmlspecialchars((string)$_GET['service_error']); ?></div>
   <?php endif; ?>
 
+
+  <?php require __DIR__ . '/../../components/contract_billing_summary.php'; ?>
   <?php require __DIR__ . '/../../components/recurring_service_panel.php'; ?>
 
   <div class="no-print" style="padding:8px 12px;background:#f3f4f6;border-radius:6px;margin-bottom:8px;font-size:13px;color:#374151">
