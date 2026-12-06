@@ -158,6 +158,8 @@ $hasAsNeeded = false;
             <td class="doc-amount"><?php echo doc_list_e($amount); ?></td>
             <td><?php echo $r['created_at'] ? doc_list_e(date('M j, Y', strtotime((string)$r['created_at']))) : ''; ?></td>
             <td class="doc-menu-cell">
+              <div class="doc-row-actions">
+              <a class="btn btn-sm btn-primary" href="/?page=<?php echo $detailsPage; ?>&amp;id=<?php echo $id; ?>" aria-label="View <?php echo doc_list_e($number); ?>">View</a>
               <details class="doc-menu"><summary class="btn btn-sm">Actions</summary>
               <div class="doc-actions">
                 <?php if ($editable && $k !== 'as_needed'): ?>
@@ -210,6 +212,7 @@ $hasAsNeeded = false;
                   <?php if ($k === 'as_needed' && $editable) echo doc_list_post_button('on-demand-contract-terminate', 'Terminate', ['id' => $id], 'Terminate this on-demand contract?', 'btn btn-sm btn-danger'); ?>
                 <?php endif; ?>
               </div></details>
+              </div>
             </td>
           </tr>
         <?php endforeach; ?>

@@ -175,7 +175,17 @@ try {
   require_once __DIR__ . '/../../utils/autopay_beta.php';
   if (in_array($type, ['invoice','contract','project_invoice'], true) && empty($isGeneralRecipientPublicInvoice) && pa_autopay_context_enabled($appConfig)) {
     $autoPayLinkLabel = (pa_autopay_enabled($appConfig) ? 'Set up or manage AutoPay' : 'Manage or turn off AutoPay') . (pa_autopay_livemode() ? '' : ' (test mode)');
-    echo '<p class="public-doc-wrap"><a href="/?page=public-autopay&amp;token=' . htmlspecialchars(rawurlencode($token), ENT_QUOTES, 'UTF-8') . '">' . $autoPayLinkLabel . '</a></p>';
+    $autoPayCanEnroll = pa_autopay_enabled($appConfig);
+    $autoPayHeading = $autoPayCanEnroll ? 'Pay automatically with AutoPay' : 'AutoPay';
+    $autoPayText = $autoPayCanEnroll
+      ? 'Save a card or bank account and future invoices are paid on their due date. You get an email before every charge and can turn it off anytime.'
+      : 'Review your saved payment method or turn AutoPay off.';
+    echo '<div class="autopay-cta" style="max-width:816px;margin:16px auto 0;padding:0 16px;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">'
+      . '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px">'
+      . '<div style="flex:1 1 260px"><div style="font-weight:700;font-size:16px;color:#1e3a8a">' . $autoPayHeading . '</div>'
+      . '<div style="font-size:14px;line-height:1.4;color:#1e40af;margin-top:2px">' . $autoPayText . '</div></div>'
+      . '<a href="/?page=public-autopay&amp;token=' . htmlspecialchars(rawurlencode($token), ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;text-decoration:none;white-space:nowrap">' . $autoPayLinkLabel . '</a>'
+      . '</div></div>';
   }
   require_once __DIR__ . '/../../utils/check_reports.php';
   if (pa_check_reporting_enabled() && in_array($type, ['invoice','project_invoice'], true) && empty($isGeneralRecipientPublicInvoice)) {

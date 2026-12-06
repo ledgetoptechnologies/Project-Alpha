@@ -69,7 +69,7 @@ final class InvoiceVoidWorkflowTest extends TestCase
         // optionally narrowed to one contract.
         $history = (string)file_get_contents($this->root . '/src/views/pages/invoice/invoices-list.php');
         $contractDetails = (string)file_get_contents($this->root . '/src/views/pages/contract/long-term-contract-details.php');
-        $servicePanel = (string)file_get_contents($this->root . '/src/views/components/recurring_service_panel.php');
+        $servicePanel = (string)file_get_contents($this->root . '/src/views/components/contract_billing_summary.php');
         $navigation = (string)file_get_contents($this->root . '/public/assets/navigation.js');
 
         self::assertStringContainsString('/?page=invoice/invoices-list&kind=recurring&contract_id=<?php echo (int)$id; ?>', $contractDetails);

@@ -302,6 +302,24 @@ $showInvoiceTerms = !array_key_exists('invoice_show_terms', $appConfig) || !empt
       <span style="margin-left:8px;color:#6b7280;font-size:12px">(Updated: <?php echo date('M j, Y g:i A', strtotime($inv['document_date_updated_at'])); ?>)</span>
     <?php endif; ?>
   </div>
+  <?php
+    $invoiceContractBilling = null;
+    if (($inv['invoice_type'] ?? '') === 'long_term' && !empty($inv['contract_id'])) {
+        $contractBillingStmt = $pdo->prepare('SELECT id,doc_number,status,next_invoice_date FROM contracts WHERE id=? AND contract_type="long_term"');
+        $contractBillingStmt->execute([(int)$inv['contract_id']]);
+        $invoiceContractBilling = $contractBillingStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+  ?>
+  <?php if ($invoiceContractBilling): ?>
+    <div class="no-print" data-invoice-contract-billing style="padding:8px 12px;background:#eff6ff;border-radius:6px;margin-bottom:8px;font-size:13px;color:#1e3a8a">
+      Recurring invoice from <a href="/?page=contract/long-term-contract-details&amp;id=<?php echo (int)$invoiceContractBilling['id']; ?>">LTC-<?php echo (int)($invoiceContractBilling['doc_number'] ?: $invoiceContractBilling['id']); ?></a>.
+      <?php if ($invoiceContractBilling['status'] === 'paused'): ?>
+        Billing is paused.
+      <?php elseif (!empty($invoiceContractBilling['next_invoice_date'])): ?>
+        Next invoice: <strong><?php echo date('M j, Y', strtotime((string)$invoiceContractBilling['next_invoice_date'])); ?></strong>.
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
   <?php endif; ?>
   <?php
     $documentBrandLabel = 'Invoice ' . pa_invoice_label_from_row($inv);
