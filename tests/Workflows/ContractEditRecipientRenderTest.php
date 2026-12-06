@@ -14,13 +14,13 @@ final class ContractEditRecipientRenderTest extends TestCase
     {
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec('CREATE TABLE contracts (id INTEGER PRIMARY KEY, client_id INTEGER, status TEXT, created_by INTEGER, issuer_mode TEXT, signed_at TEXT, signed_pdf_path TEXT)');
+        $this->pdo->exec('CREATE TABLE contracts (id INTEGER PRIMARY KEY, client_id INTEGER, status TEXT, created_by INTEGER, issuer_mode TEXT, signed_at TEXT, signed_pdf_path TEXT, contract_type TEXT)');
         $this->pdo->exec('CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, organization_id INTEGER)');
         $this->pdo->exec('CREATE TABLE organizations (id INTEGER PRIMARY KEY, name TEXT)');
         $this->pdo->prepare('INSERT INTO organizations VALUES (3,?)')->execute(['Company "A" & B']);
         $this->pdo->prepare('INSERT INTO clients VALUES (7,?,3)')->execute(['Jordan & "Casey"']);
         $this->pdo->exec("INSERT INTO clients VALUES (8,'Other recipient',NULL)");
-        $this->pdo->exec("INSERT INTO contracts VALUES (1,7,'draft',23,'creator',NULL,NULL)");
+        $this->pdo->exec("INSERT INTO contracts VALUES (1,7,'draft',23,'creator',NULL,NULL,'long_term')");
         http_response_code(200);
     }
 
@@ -52,7 +52,7 @@ final class ContractEditRecipientRenderTest extends TestCase
         $this->pdo->exec("UPDATE contracts SET status='active',signed_at='2026-10-19 00:00:00' WHERE id=1");
         [, $html] = $this->renderRecipient();
         self::assertSame(409, http_response_code());
-        self::assertStringContainsString('Return to contract', $html);
+        self::assertStringContainsString('page=contract/long-term-contract-details&id=1">Return to contract', $html);
         self::assertStringNotContainsString('contractEditClientSearch', $html);
     }
 
