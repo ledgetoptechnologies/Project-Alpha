@@ -55,8 +55,8 @@ services:
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/health/ready')!==false?0:1);"]
       interval: 10s
-      timeout: 5s
-      start_period: 20s
+      timeout: 10s
+      start_period: 60s
       retries: 5
     restart: unless-stopped
     volumes:
@@ -79,8 +79,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # Worker and cron need the migrated database, not a healthy web page.
       web:
-        condition: service_healthy
+        condition: service_started
     restart: unless-stopped
     volumes:
       - pa_uploads:/var/www/src/uploads
@@ -103,7 +104,7 @@ services:
       migrate:
         condition: service_completed_successfully
       web:
-        condition: service_healthy
+        condition: service_started
     restart: unless-stopped
     volumes:
       - pa_uploads:/var/www/src/uploads
