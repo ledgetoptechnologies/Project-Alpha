@@ -27,4 +27,12 @@ final class StackStartupTest extends TestCase
         $template = (string)file_get_contents(dirname(__DIR__, 2) . '/deploy/truenas/ix-dev/community/project-alpha/templates/docker-compose.yaml');
         self::assertStringNotContainsString("web_container_name, 'service_healthy'", $template);
     }
+
+    public function testDatabaseHealthWaitsLongEnoughForASlowStart(): void
+    {
+        // Production databases have taken about 4 minutes to accept connections; migrate must not give up first.
+        $dockerfile = (string)file_get_contents(dirname(__DIR__, 2) . '/Dockerfile');
+        self::assertSame(1, preg_match('/HEALTHCHECK[^\n]*--start-period=(\d+)s[^\n]*\s+CMD \["\/usr\/local\/bin\/pa-mysql-healthcheck\.sh"\]/', $dockerfile, $match));
+        self::assertGreaterThanOrEqual(600, (int)$match[1]);
+    }
 }

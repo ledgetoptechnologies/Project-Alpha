@@ -166,7 +166,9 @@ RUN sed -i 's/\r$//' /usr/local/bin/pa-mysql-entrypoint.sh /usr/local/bin/pa-mys
 
 ENTRYPOINT ["/usr/local/bin/pa-mysql-entrypoint.sh"]
 CMD ["mysqld"]
-HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=12 \
+# A large encrypted data directory can take minutes to open. Failures during the start period do not count,
+# and the container turns healthy at the first passing check, so a long period only stops dependents giving up early.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=600s --retries=12 \
   CMD ["/usr/local/bin/pa-mysql-healthcheck.sh"]
 
 # ---------- Stage 4: Cron service ----------
