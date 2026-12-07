@@ -8,8 +8,11 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../utils/escaper.php';
 require_once __DIR__ . '/../utils/security_headers.php';
 require_once __DIR__ . '/../utils/rate_limiter.php';
+require_once __DIR__ . '/schema_once.php';
 
-try {
+// shortcut: the marker lives in the container's temp dir, so restoring an older schema needs a web container restart to re-run these checks.
+$paSchemaMarker = pa_schema_once_marker(($host ?? '') . '/' . ($db ?? ''), [__FILE__, __DIR__ . '/../utils/api_keys_schema.php']);
+try { pa_run_schema_once($paSchemaMarker, static function () use ($pdo): void {
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS users (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -118,6 +121,6 @@ try {
             CONSTRAINT fk_2fa_attempts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
-} catch (Throwable $e) {
+}); } catch (Throwable $e) {
     // Fail closed (but do not break public assets). If creation fails, login/setup will error later visibly.
 }
