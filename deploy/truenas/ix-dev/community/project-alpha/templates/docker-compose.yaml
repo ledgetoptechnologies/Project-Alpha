@@ -80,14 +80,14 @@
 {% do web.environment.add_env('TRUSTED_PROXIES', values.project_alpha.trusted_proxies) %}
 {% do web.add_port(values.network.web_port, {'container_port': 80}) %}
 {% do web.healthcheck.set_custom_test(['CMD', 'php', '-r', "exit(@file_get_contents('http://127.0.0.1/health/ready')!==false?0:1);"]) %}
-{% do web.healthcheck.set_start_period(30) %}
+{% do web.healthcheck.set_start_period(60) %}
 
 {% do worker.set_command(['php', '/var/www/bin/worker.php']) %}
 {% do worker.environment.add_env('WORKER_SLEEP_SECONDS', 5) %}
-{% do worker.depends.add_dependency(values.consts.web_container_name, 'service_healthy') %}
+{% do worker.depends.add_dependency(values.consts.web_container_name, 'service_started') %}
 {% do worker.healthcheck.set_custom_test(['CMD', 'php', '-r', "exit(str_contains((string)@file_get_contents('/proc/1/cmdline'), '/var/www/bin/worker.php')?0:1);"]) %}
 {% do cron.environment.add_env('BACKUP_RETENTION_DAYS', values.project_alpha.backup_retention_days) %}
-{% do cron.depends.add_dependency(values.consts.web_container_name, 'service_healthy') %}
+{% do cron.depends.add_dependency(values.consts.web_container_name, 'service_started') %}
 {% do cron.healthcheck.set_custom_test(['CMD', 'php', '-r', "exit(trim((string)@file_get_contents('/proc/1/comm'))==='cron'?0:1);"]) %}
 {% do cron.healthcheck.set_start_period(120) %}
 {% do tpl.portals.add(values.network.web_port) %}

@@ -76,6 +76,7 @@ def main():
             assert len(services[name]["volumes"]) == 3
             assert "MYSQL_ROOT_PASSWORD" not in services[name]["environment"]
         assert len(services["db"]["volumes"]) == 2
+        assert all(services[name]["depends_on"]["web"]["condition"] == "service_started" for name in ("worker", "cron"))
         assert services["worker"]["user"] == "33:33"
         assert "AUTOPAY_BETA_ENABLED" not in services["web"]["environment"]
         assert services["web"]["environment"]["APP_AUTH_DISABLED"] == "false"
