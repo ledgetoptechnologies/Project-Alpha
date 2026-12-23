@@ -42,7 +42,7 @@ require_once __DIR__ . '/../../../config/db.php';
     </label>
 
 
-    <fieldset style="border:1px solid #eee;border-radius:8px;padding:12px">
+    <fieldset style="display:grid;gap:12px;min-width:0;margin:0;border:1px solid #eee;border-radius:8px;padding:12px">
       <legend style="padding:0 6px;color:var(--muted)">Address</legend>
       <div id="orgAddressAutofillNotice" style="display:none;margin-bottom:8px;color:#166534;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;font-size:13px">
         Address filled from the selected organization.
@@ -53,7 +53,7 @@ require_once __DIR__ . '/../../../config/db.php';
       <label>
         <div>Apartment / Suite</div><input id="clientAddressLine2" name="address_line2" autocomplete="address-line2" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
       </label>
-      <div style="display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr">
+      <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr 1fr">
         <label>
           <div>City</div><input id="clientCity" name="city" autocomplete="address-level2" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
         </label>

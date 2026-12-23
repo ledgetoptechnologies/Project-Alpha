@@ -37,7 +37,7 @@ function render_tax_lookup_control(string $inputId, string $inputName = 'tax_per
     </div>
     <style>
       .pa-tax-lookup{gap:4px;min-width:0}
-      .pa-tax-lookup__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin-bottom:4px}
+      .pa-tax-lookup__head{display:flex;height:17px;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:4px}
       .pa-tax-lookup__head .label{margin:0}
       .pa-tax-mode{display:inline-flex;border:1px solid #d1d5db;border-radius:7px;overflow:hidden;background:#fff}
       .pa-tax-mode button{height:22px;padding:0 9px;border:0;border-right:1px solid #d1d5db;background:#fff;color:#374151;font-size:12px;font-weight:600;line-height:22px;cursor:pointer}

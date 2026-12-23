@@ -34,7 +34,7 @@ if (!$org) {
       <label><div>General Email</div><input type="email" name="general_email" autocomplete="email" value="<?php echo htmlspecialchars((string)($org['general_email'] ?? '')); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd"></label>
       <label><div>General Phone</div><input name="general_phone" maxlength="50" autocomplete="tel" value="<?php echo htmlspecialchars((string)($org['general_phone'] ?? '')); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd"></label>
     </div>
-    <fieldset style="border:1px solid #eee;border-radius:8px;padding:12px">
+    <fieldset style="display:grid;gap:12px;min-width:0;margin:0;border:1px solid #eee;border-radius:8px;padding:12px">
       <legend style="padding:0 6px;color:var(--muted)">Organization Address</legend>
       <label>
         <div>Address line 1</div>
@@ -44,7 +44,7 @@ if (!$org) {
         <div>Apartment / Suite</div>
         <input name="address_line2" autocomplete="address-line2" value="<?php echo htmlspecialchars((string)($org['address_line2'] ?? '')); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
       </label>
-      <div style="display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr">
+      <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr 1fr">
         <label>
           <div>City</div>
           <input name="city" autocomplete="address-level2" value="<?php echo htmlspecialchars((string)($org['city'] ?? '')); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">

@@ -87,7 +87,7 @@ $rows = $pdo->prepare($sql); $rows->execute($p); $rows = $rows->fetchAll(PDO::FE
   <?php if (!empty($_GET['error'])): ?>
     <div style="margin:10px 0;padding:10px 12px;border-radius:8px;background:#fff1f2;color:#881337;border:1px solid #fca5a5"><?php echo htmlspecialchars((string)$_GET['error']); ?></div>
   <?php endif; ?>
-  <form method="get" action="/" style="display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:8px;align-items:end;margin:12px 0;position:relative">
+  <form method="get" action="/" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0;position:relative">
     <input type="hidden" name="page" value="payments-list">
     <input type="hidden" name="client_id" id="clientIdPL" value="<?php echo (int)$client_id; ?>">
     <label style="position:relative"><div>Client</div>
@@ -118,22 +118,22 @@ $rows = $pdo->prepare($sql); $rows->execute($p); $rows = $rows->fetchAll(PDO::FE
     })();
   </script>
   <div style="overflow:auto">
-    <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(11,18,32,0.06)">
+    <table style="width:100%;font-size:14px;border-collapse:collapse;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(11,18,32,0.06)">
       <thead>
         <tr style="text-align:left;border-bottom:1px solid #eee">
-          <th style="padding:10px">ID</th>
-          <th style="padding:10px">Invoice</th>
-          <th style="padding:10px">Service Job</th>
-          <th style="padding:10px">Client</th>
-          <th style="padding:10px">Method</th>
-          <th style="padding:10px;text-align:right">Amount</th>
-          <th style="padding:10px;text-align:right">Fee</th>
-          <th style="padding:10px;text-align:right">Refunded</th>
-          <th style="padding:10px;text-align:right">Net Received</th>
-          <th style="padding:10px">Fee Source</th>
-          <th style="padding:10px">Status</th>
-          <th style="padding:10px">Payment Date</th>
-          <th style="padding:10px">Actions</th>
+          <th style="padding:10px 6px">ID</th>
+          <th style="padding:10px 6px">Invoice</th>
+          <th style="padding:10px 6px">Service Job</th>
+          <th style="padding:10px 6px">Client</th>
+          <th style="padding:10px 6px">Method</th>
+          <th style="padding:10px 6px;text-align:right">Amount</th>
+          <th style="padding:10px 6px;text-align:right">Fee</th>
+          <th style="padding:10px 6px;text-align:right">Refunded</th>
+          <th style="padding:10px 6px;text-align:right">Net Received</th>
+          <th style="padding:10px 6px">Fee Source</th>
+          <th style="padding:10px 6px">Status</th>
+          <th style="padding:10px 6px">Payment Date</th>
+          <th style="padding:10px 6px">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -170,8 +170,8 @@ $rows = $pdo->prepare($sql); $rows->execute($p); $rows = $rows->fetchAll(PDO::FE
             && $disputed <= 0.005;
         ?>
           <tr style="border-top:1px solid #f3f4f6">
-            <td style="padding:10px">#<?php echo (int)$r['id']; ?></td>
-            <td style="padding:10px">
+            <td style="padding:10px 6px">#<?php echo (int)$r['id']; ?></td>
+            <td style="padding:10px 6px">
               <?php if (!empty($r['invoice_id'])): ?>
                 Invoice <?php echo htmlspecialchars(pa_invoice_label_from_row($r)); ?>
               <?php elseif (!empty($r['processor_provider'])): ?>
@@ -180,23 +180,23 @@ $rows = $pdo->prepare($sql); $rows->execute($p); $rows = $rows->fetchAll(PDO::FE
                 Manual
               <?php endif; ?>
             </td>
-            <td style="padding:10px">
+            <td style="padding:10px 6px">
               <?php if (!empty($r['job_id'])): ?>
                 <?php echo htmlspecialchars((string)($r['job_code'] ?: ('Job #' . (int)$r['job_id']))); ?>
               <?php else: ?>
                 <span style="color:var(--muted)">—</span>
               <?php endif; ?>
             </td>
-            <td style="padding:10px"><?php echo htmlspecialchars($r['client'] ?: ($r['payer_name'] ?: ($r['payer_email'] ?: 'No client'))); ?></td>
-            <td style="padding:10px;text-transform:capitalize"><?php echo htmlspecialchars(str_replace('_', ' ', (string)$r['payment_method'])); ?></td>
-            <td style="padding:10px;text-align:right">$<?php echo number_format($amount, 2); ?></td>
-            <td style="padding:10px;text-align:right">$<?php echo number_format($processorFee, 2); ?></td>
-            <td style="padding:10px;text-align:right">$<?php echo number_format($refunded + $disputed, 2); ?></td>
-            <td style="padding:10px;text-align:right;font-weight:600">$<?php echo number_format($net, 2); ?></td>
-            <td style="padding:10px;text-transform:capitalize"><?php echo htmlspecialchars(str_replace('_', ' ', $feeSource)); ?></td>
-            <td style="padding:10px;text-transform:capitalize"><?php echo htmlspecialchars($r['status']); ?></td>
-            <td style="padding:10px"><?php echo $r['payment_date'] ? date('m/d/Y', strtotime($r['payment_date'])) : ''; ?></td>
-            <td style="padding:10px">
+            <td style="padding:10px 6px"><?php echo htmlspecialchars($r['client'] ?: ($r['payer_name'] ?: ($r['payer_email'] ?: 'No client'))); ?></td>
+            <td style="padding:10px 6px;text-transform:capitalize"><?php echo htmlspecialchars(str_replace('_', ' ', (string)$r['payment_method'])); ?></td>
+            <td style="padding:10px 6px;text-align:right">$<?php echo number_format($amount, 2); ?></td>
+            <td style="padding:10px 6px;text-align:right">$<?php echo number_format($processorFee, 2); ?></td>
+            <td style="padding:10px 6px;text-align:right">$<?php echo number_format($refunded + $disputed, 2); ?></td>
+            <td style="padding:10px 6px;text-align:right;font-weight:600">$<?php echo number_format($net, 2); ?></td>
+            <td style="padding:10px 6px;text-transform:capitalize"><?php echo htmlspecialchars(str_replace('_', ' ', $feeSource)); ?></td>
+            <td style="padding:10px 6px;text-transform:capitalize"><?php echo htmlspecialchars($r['status']); ?></td>
+            <td style="padding:10px 6px"><?php echo $r['payment_date'] ? date('m/d/Y', strtotime($r['payment_date'])) : ''; ?></td>
+            <td style="padding:10px 6px">
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:190px">
               <?php if ($canReconcileStripe && $r['status'] === 'failed' && $amount === 0.0
                 && $r['payment_method'] === 'stripe' && !empty($r['invoice_id']) && !empty($r['stripe_payment_intent_id'])

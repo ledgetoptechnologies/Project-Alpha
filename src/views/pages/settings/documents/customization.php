@@ -48,7 +48,7 @@ $fields = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php else: ?>
             <?php foreach ($fields as $field): ?>
                 <div class="field-item" data-field-id="<?php echo e($field['id']); ?>" draggable="true"
-                     style="display:grid;grid-template-columns:auto 1fr auto auto auto;gap:12px;align-items:center;padding:12px 16px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;cursor:move">
+                     style="display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:12px;align-items:center;padding:12px 16px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;cursor:move">
                     
                     <!-- Drag Handle -->
                     <div class="drag-handle" style="color:#9ca3af;font-size:18px;cursor:move" title="Drag to reorder">⋮⋮</div>

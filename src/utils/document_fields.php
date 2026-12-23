@@ -52,12 +52,12 @@ function renderDocumentCustomFields($pdo, $documentType, $existingValues = [], $
         }
 
         // Regular field rendering
-        $html .= '<label id="' . htmlspecialchars($fieldKey) . 'Label' . htmlspecialchars($idSuffix) . '">';
-        $html .= '<div>' . $fieldLabel;
+        $html .= '<label class="field" id="' . htmlspecialchars($fieldKey) . 'Label' . htmlspecialchars($idSuffix) . '">';
+        $html .= '<span class="label">' . $fieldLabel;
         if ($isRequired) {
             $html .= ' <span style="color:#dc2626">*</span>';
         }
-        $html .= '</div>';
+        $html .= '</span>';
 
         // Render input based on field type
         switch ($fieldType) {
@@ -66,7 +66,7 @@ function renderDocumentCustomFields($pdo, $documentType, $existingValues = [], $
                 $html .= 'id="customField_' . htmlspecialchars($fieldKey) . $idSuffix . '" ';
                 $html .= 'value="' . htmlspecialchars($value) . '" ';
                 if ($isRequired) $html .= 'required ';
-                $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+                $html .= 'class="input">';
                 break;
 
             case 'number':
@@ -74,14 +74,14 @@ function renderDocumentCustomFields($pdo, $documentType, $existingValues = [], $
                 $html .= 'id="customField_' . htmlspecialchars($fieldKey) . $idSuffix . '" ';
                 $html .= 'value="' . htmlspecialchars($value) . '" ';
                 if ($isRequired) $html .= 'required ';
-                $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+                $html .= 'class="input">';
                 break;
 
             case 'textarea':
                 $html .= '<textarea name="custom_field_' . htmlspecialchars($fieldKey) . '" ';
                 $html .= 'id="customField_' . htmlspecialchars($fieldKey) . $idSuffix . '" ';
                 if ($isRequired) $html .= 'required ';
-                $html .= 'rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;resize:vertical">';
+                $html .= 'rows="3" class="input" style="resize:vertical">';
                 $html .= htmlspecialchars($value);
                 $html .= '</textarea>';
                 break;
@@ -91,7 +91,7 @@ function renderDocumentCustomFields($pdo, $documentType, $existingValues = [], $
                 $html .= '<select name="custom_field_' . htmlspecialchars($fieldKey) . '" ';
                 $html .= 'id="customField_' . htmlspecialchars($fieldKey) . $idSuffix . '" ';
                 if ($isRequired) $html .= 'required ';
-                $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+                $html .= 'class="input">';
                 $html .= '<option value="">-- Select --</option>';
 
                 if (is_array($options)) {
@@ -111,7 +111,7 @@ function renderDocumentCustomFields($pdo, $documentType, $existingValues = [], $
                 $html .= 'id="customField_' . htmlspecialchars($fieldKey) . $idSuffix . '" ';
                 $html .= 'value="' . htmlspecialchars($value) . '" ';
                 if ($isRequired) $html .= 'required ';
-                $html .= 'style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">';
+                $html .= 'class="input">';
                 break;
         }
 

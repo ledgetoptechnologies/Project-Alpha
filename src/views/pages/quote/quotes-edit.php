@@ -30,7 +30,7 @@ require_once __DIR__ . '/../../../utils/invoice_item_hierarchy.php';
     <?php $issuerChoiceRow = $quote; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
     <input type="hidden" name="id" value="<?php echo (int)$quote['id']; ?>">
     <?php echo pricing_adjustment_override_controls($pdo,(int)($quote['organization_id']??0),'quote',$id); ?>
-    <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
+    <div class="stack-narrow" style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
       <div data-document-recipient-picker>
       <label style="display:block">
         <div>Client</div>

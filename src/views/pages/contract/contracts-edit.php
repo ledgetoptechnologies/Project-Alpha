@@ -87,7 +87,7 @@ try {
     <?php $issuerChoiceRow = $contract; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
     <input type="hidden" name="id" value="<?php echo (int)$contract['id']; ?>">
     <?php echo pricing_adjustment_override_controls($pdo,(int)($contract['organization_id']??$contract['client_organization_id']??0),'contract',$id); ?>
-    <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
+    <div class="stack-narrow" style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
       <div data-document-recipient-picker>
       <label style="display:block">
         <div>Client</div>
@@ -106,7 +106,7 @@ try {
       <div>
         <?php echo render_tax_lookup_control('taxPercentCo', 'tax_percent', (float)($contract['tax_percent'] ?? 0)); ?>
       </div>
-      <label>
+      <label style="grid-column:1/-1">
         <div>Project</div>
         <select name="project_id" id="contractEditProjectSelect" data-selected-project-id="<?php echo (int)($contract['project_id'] ?? 0); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
           <option value="">No project</option>

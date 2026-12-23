@@ -25,7 +25,7 @@ $googleEmailCallback = rtrim($googleCallbackBase, '/') . '/?page=settings/gmail-
   <legend>Company financial reporting</legend>
   <label>
     <div>Company base currency</div>
-    <input type="text" name="financial_base_currency" maxlength="3" pattern="[A-Z]{3}|" value="<?php echo htmlspecialchars((string)($appConfig['financial_base_currency'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="Not configured" autocomplete="off">
+    <input type="text" class="input" name="financial_base_currency" maxlength="3" pattern="[A-Z]{3}|" value="<?php echo htmlspecialchars((string)($appConfig['financial_base_currency'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" placeholder="Not configured" autocomplete="off">
   </label>
   <p>Enter an uppercase three-letter code only after confirming it is the reporting currency for existing expenses and standalone manual income that has no linked document or imported provider currency. Linked documents and provider transactions take precedence; invalid or conflicting currencies stay unknown. This declaration does not change amounts, convert currencies, or rewrite historical records. Leave blank to keep expenses and otherwise unprovided income currencies unknown.</p>
 </fieldset>

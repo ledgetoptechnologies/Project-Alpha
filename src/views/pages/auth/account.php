@@ -85,7 +85,7 @@ try {
     </div>
   <?php endif; ?>
 
-  <div style="display:grid;gap:24px;grid-template-columns:1fr 1fr;align-items:start;">
+  <div class="stack-narrow" style="display:grid;gap:24px;grid-template-columns:1fr 1fr;align-items:start;">
     <!-- Left: Password change -->
     <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:20px;">
       <h3 style="margin-top:0">Change Password</h3>

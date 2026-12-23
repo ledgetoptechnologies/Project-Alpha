@@ -176,7 +176,7 @@ if ($activeOrgId > 0) {
     
     <label>
       <div>Project Name</div>
-      <input id="projectNameInput" type="text" name="name" required placeholder="Project name" style="padding:8px;border-radius:8px;border:1px solid #ddd">
+      <input id="projectNameInput" type="text" name="name" required placeholder="Project name" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ddd">
     </label>
 
     <label style="position:relative">
