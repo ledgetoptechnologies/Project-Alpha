@@ -21,7 +21,7 @@ $clients = $pdo->query('SELECT id,name FROM clients')->fetchAll(PDO::FETCH_KEY_P
 ?>
 <section>
   <h2>Calendar</h2>
-  <form method="get" action="/" style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:8px;align-items:end;margin:12px 0">
+  <form method="get" action="/" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0">
     <input type="hidden" name="page" value="calendar">
     <label>
       <div>Start</div><input type="date" name="start" value="<?php echo htmlspecialchars($start); ?>" style="padding:8px;border-radius:8px;border:1px solid #ddd">

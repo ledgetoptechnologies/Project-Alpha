@@ -53,7 +53,7 @@ $organizations = $orgStmt->fetchAll();
         + Create New Organization
       </button>
     </label>
-    <fieldset style="border:1px solid #eee;border-radius:8px;padding:12px">
+    <fieldset style="display:grid;gap:12px;min-width:0;margin:0;border:1px solid #eee;border-radius:8px;padding:12px">
       <legend style="padding:0 6px;color:var(--muted)">Address</legend>
       <label>
         <div>Address line 1</div><input name="address_line1" value="<?php echo htmlspecialchars($client['address_line1'] ?? ''); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
@@ -61,7 +61,7 @@ $organizations = $orgStmt->fetchAll();
       <label>
         <div>Apartment / Suite</div><input name="address_line2" value="<?php echo htmlspecialchars($client['address_line2'] ?? ''); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
       </label>
-      <div style="display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr">
+      <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr 1fr">
         <label>
           <div>City</div><input name="city" value="<?php echo htmlspecialchars($client['city'] ?? ''); ?>" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ddd">
         </label>

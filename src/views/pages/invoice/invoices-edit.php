@@ -168,12 +168,12 @@ if (!empty($inv['contract_id'])) {
     <?php endif; ?>
   </div>
   <?php endif; ?>
-  <form id="invEditForm" method="post" action="/?page=invoices-update" style="display:grid;gap:16px;max-width:900px">
+  <form id="invEditForm" method="post" action="/?page=invoices-update" style="display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:900px">
     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
     <?php $issuerChoiceRow = $inv; require __DIR__ . '/../../components/document_issuer_choice.php'; ?>
     <input type="hidden" name="id" value="<?php echo (int)$inv['id']; ?>">
     <?php echo !$isGeneralRecipientInvoice?pricing_adjustment_override_controls($pdo,(int)($inv['organization_id']??$clientOrganizationId),'invoice',$id):''; ?>
-    <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
+    <div class="stack-narrow" style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
       <div data-document-recipient-picker>
       <label style="position:relative;display:block">
         <div><?php echo $isGeneralRecipientInvoice ? 'Internal accounting client' : 'Client'; ?></div>
@@ -281,7 +281,7 @@ if (!empty($inv['contract_id'])) {
 
     <div>
       <div style="font-weight:600;margin-bottom:8px">Invoice items</div>
-      <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px">
+      <div style="overflow-x:auto;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px">
         <?php
         $contractItems = [];
         $extraCharges = [];

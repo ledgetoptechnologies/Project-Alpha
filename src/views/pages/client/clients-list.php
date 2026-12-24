@@ -74,7 +74,7 @@ function client_list_email_html(?string $email): string
     <div style="margin:10px 0;padding:10px 12px;border-radius:8px;background:#fff1f2;color:#881337;border:1px solid #fca5a5;font-size:small;">Client permanently deleted.</div>
   <?php endif; ?>
   <?php $selected = isset($_GET['selected_client_id']) ? (int)$_GET['selected_client_id'] : 0; ?>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+  <div class="list-with-side">
   <div>
   <?php
   $filterConfig = [

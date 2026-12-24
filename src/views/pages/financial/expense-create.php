@@ -93,16 +93,16 @@ if ($editId > 0) {
       </div>
 
       <div class="field">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-          <label class="label" for="expenseCategory">Category</label>
-          <button type="button" class="btn btn-sm" id="openCategoryModal">New Category</button>
-        </div>
-        <select name="category_id" id="expenseCategory" class="input">
+        <label class="label" for="expenseCategory">Category</label>
+        <div style="display:flex;gap:8px">
+        <select name="category_id" id="expenseCategory" class="input" style="flex:1;min-width:0">
           <option value="0">No category</option>
           <?php foreach ($categories as $cat): ?>
             <option value="<?php echo (int)$cat['id']; ?>" <?php echo $selectedCategoryId === (int)$cat['id'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($cat['name']); ?></option>
           <?php endforeach; ?>
         </select>
+          <button type="button" class="btn btn-sm" id="openCategoryModal" style="white-space:nowrap">New Category</button>
+        </div>
       </div>
     </div>
 

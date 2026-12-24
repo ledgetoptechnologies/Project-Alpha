@@ -117,17 +117,13 @@ ul{margin:0;padding:0;list-style:none}
 /* main content area pushes aside the fixed nav */
 .main-content{
   margin-left:var(--nav-width);
+  min-width:0;
   padding:40px;
   width:100%;
   max-width:calc(var(--max-width) + var(--nav-width));
   margin-right:auto;
 }
 
-/* responsive */
-@media (max-width:900px){
-  .side-nav{position:relative;width:100%;min-width:0;height:auto}
-  .main-content{margin-left:0;padding:18px}
-}
 
 /* helpers for hero and cards to match site feel */
 .hero{
@@ -189,10 +185,20 @@ body.nav-open{overflow:hidden}
 .document-actions .btn{min-height:32px}
 .document-actions .doc-menu form{display:flex}
 
-/* inputs */
+.list-with-side{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
+@media (max-width:900px){.list-with-side{grid-template-columns:minmax(0,1fr)}}
+
+/* inputs: one height and font for every text box and dropdown, including the ones styled inline.
+   :where() keeps this at zero specificity so any class or inline style still wins. */
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=color],[type=range],[type=submit],[type=button],[type=reset],[type=image]),select,textarea){font-family:inherit;font-size:14px;color:inherit}
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=color],[type=range],[type=submit],[type=button],[type=reset],[type=image]),select:not([multiple],[size])){height:40px}
+:where(select){background-color:#fff}
+:where(button){font-family:inherit}
+/* plain <label><div>Name</div><input></label> fields get the same label as .field .label */
+:where(form) :where(label)>:where(div:first-child):has(~ :is(input:not([type=checkbox],[type=radio]),select,textarea),~ div :is(input,select,textarea)){margin-bottom:8px;font-size:14px;font-weight:600}
 .input{padding:10px;border-radius:8px;border:1px solid #ddd;width:100%;font-family:inherit;font-size:14px;background:#fff;color:#0b1220}
 .input:focus{outline:2px solid #2ea3d6;outline-offset:1px;border-color:#2ea3d6}
-.input-sm{padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:14px;background:#fff}
+.input-sm{height:auto;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:14px;background:#fff}
 
 /* labels + fields */
 .label{font-weight:600;font-size:14px;margin-bottom:4px;display:block}
@@ -212,6 +218,7 @@ body.nav-open{overflow:hidden}
 .pa-table td{padding:12px;border-top:1px solid #f3f4f6;font-size:14px}
 .pa-table tr:hover td{background:#f9fafb}
 .pa-table-wrap{overflow-x:auto;border-radius:8px}
+@media (max-width:900px){.pa-table{display:block;position:relative;overflow-x:auto}}
 
 /* alerts */
 .alert{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
@@ -233,6 +240,13 @@ body.nav-open{overflow:hidden}
 .grid-2{grid-template-columns:1fr 1fr}
 .grid-3{grid-template-columns:repeat(3,1fr)}
 .grid-4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:700px){
+  .grid-2,.grid-3,.grid-4{grid-template-columns:minmax(0,1fr)}
+  /* !important: these grids and tables carry their desktop layout inline */
+  .stack-narrow{grid-template-columns:minmax(0,1fr)!important}
+  .stack-narrow>*{grid-column:auto!important}
+  .main-content table[style*="table-layout:fixed"] :is(th,td){padding:8px 3px!important;font-size:12px}
+}
 .flex{display:flex;gap:8px}
 .flex-end{display:flex;justify-content:flex-end;gap:16px}
 .flex-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -1080,7 +1094,7 @@ body.nav-open{overflow:hidden}
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 2.4rem;
+  min-height: 40px;
   padding: 0.45rem 0.55rem;
   border: 1px solid var(--border, #d1d5db);
   border-radius: 0.45rem;
@@ -1230,7 +1244,7 @@ a.doc-chain__step:hover{background:#f9fafb}
 .doc-new-main,.doc-new-side{display:grid;gap:16px;min-width:0;align-content:start}
 @media (min-width:1200px){.doc-new-form{grid-template-columns:minmax(0,900px) 260px;align-items:start}.doc-new-side{position:sticky;top:16px}.doc-new-side .doc-new-totals{justify-content:stretch}.doc-new-side .doc-new-totals > div{grid-template-columns:1fr auto}.doc-new-side .doc-new-actions > .btn{flex:1}}
 .doc-new-pricing{align-items:end}
-.doc-new-form .card-title{margin-bottom:12px}
+.doc-new-form .card-title,.terms-picker .card-title{margin-bottom:12px}
 .doc-new-grid{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start}
 .doc-new-end{justify-content:flex-end;align-self:end}
 /* Compact, like the edit pages: one small toggle row, then a plain two-column grid. */
@@ -1250,7 +1264,9 @@ a.doc-chain__step:hover{background:#f9fafb}
 .doc-new-kindbar:has(input[value="on_demand"]:checked) [data-kind-help="on_demand"]{display:inline}
 /* Custom fields join the page's two-column grid; the renderer's own inline grid is flattened. */
 .doc-new-custom,.doc-new-custom>div{display:contents!important}
-.doc-new-fields .doc-new-check{align-self:end;min-height:38px}
+.doc-new-fields .doc-new-check{align-self:end;min-height:40px}
+.doc-new-wide{grid-column:1/-1}
+.doc-new-wide:not(:has(*)){display:none}
 .doc-new-fields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .doc-new-fields .field{margin:0}
 .doc-new .field .label{font-size:14px}

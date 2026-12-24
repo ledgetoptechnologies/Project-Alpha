@@ -128,7 +128,7 @@ if ($isInvoice) {
           </label>
         </div>
         <?php echo render_tax_lookup_control('taxPercent' . $sfx, 'tax_percent', 0.0); ?>
-      <div>
+      <div class="doc-new-wide">
       <div id="projectSection<?php echo $sfx; ?>" style="<?php echo $selectedProject ? '' : 'display:none'; ?>">
         <label class="field">
           <span class="label">Project</span>
@@ -156,8 +156,18 @@ if ($isInvoice) {
           <input id="discountValue<?php echo $sfx; ?>" class="input" type="number" step="0.01" name="discount_value" value="0">
         </label>
         <?php if ($depositEnabled) echo renderDepositField([]); ?>
+        <?php if ($isInvoice || $customFieldsHtml !== ''): ?>
+        <div class="doc-new-custom" id="termsCard<?php echo $sfx; ?>">
+          <?php if ($isInvoice): ?>
+            <label class="field"><span class="label">Due date</span>
+              <input class="input" type="date" name="due_date" value="<?php echo $e($defaultDue); ?>">
+            </label>
+          <?php endif; ?>
+          <div id="customFieldsContainer<?php echo $sfx; ?>" class="doc-new-custom"><?php echo $customFieldsHtml; ?></div>
+        </div>
+        <?php endif; ?>
         <label class="doc-new-check"><input type="checkbox" name="billing_mode" value="hourly" id="billingModeHourly<?php echo $sfx; ?>"> Hourly billing (line items are hours × hourly rate)</label>
-        <div<?php echo $isInvoice ? ' id="generalRecipientServiceLocation"' : ''; ?>>
+        <div<?php echo $isInvoice ? ' id="generalRecipientServiceLocation"' : ''; ?> class="doc-new-wide">
           <?php $documentServiceLocationId = 0; require __DIR__ . '/../../components/document_service_location_fields.php'; ?>
         </div>
     </div>
@@ -246,17 +256,6 @@ if ($isInvoice) {
           <input id="onDemandAmountInput" class="input" type="number" step="0.01" name="od_flat_amount" placeholder="0.00">
         </label>
       </div>
-    </div>
-    <?php endif; ?>
-
-    <?php if ($isInvoice || $customFieldsHtml !== ''): ?>
-    <div class="doc-new-fields" id="termsCard<?php echo $sfx; ?>">
-      <?php if ($isInvoice): ?>
-        <label class="field"><span class="label">Due date</span>
-          <input class="input" type="date" name="due_date" value="<?php echo $e($defaultDue); ?>">
-        </label>
-      <?php endif; ?>
-      <div id="customFieldsContainer<?php echo $sfx; ?>" class="doc-new-custom"><?php echo $customFieldsHtml; ?></div>
     </div>
     <?php endif; ?>
 

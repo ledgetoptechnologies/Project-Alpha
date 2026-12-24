@@ -515,6 +515,15 @@
   border-color: var(--settings-control-border);
   color: var(--settings-ink);
   font: inherit;
+  font-size: 14px;
+}
+
+:where(.settings-content fieldset)>:where(label):has(>div) {
+  display: block;
+}
+
+:where(.settings-content fieldset)>:where(label,div)+:where(label,div) {
+  margin-top: 12px;
 }
 
 .settings-content input:focus,
